@@ -1,0 +1,91 @@
+
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Находи — маркетплейс</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f5f5f5;color:#222}
+header{background:#fff;padding:18px 16px;position:sticky;top:0}
+.logo{font-size:28px;font-weight:800;color:#159b68}
+.sub{color:#777;font-size:13px;margin-top:4px}
+main{padding:16px;max-width:700px;margin:auto}
+input,select{width:100%;padding:14px;border:1px solid #ddd;border-radius:12px;font-size:16px;background:white}
+button{border:0;border-radius:12px;padding:13px 18px;font-size:15px;font-weight:bold;cursor:pointer}
+.primary{background:#159b68;color:white}
+.categories{display:flex;gap:8px;overflow:auto;margin:18px 0}
+.categories button{background:white;white-space:nowrap}
+h2{font-size:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.product{background:white;border-radius:14px;overflow:hidden}
+.photo{height:130px;background:#e8eee9;display:grid;place-items:center;font-size:45px}
+.info{padding:12px}
+.price{font-weight:bold;font-size:19px;margin-top:8px}
+.muted{color:#888;font-size:13px;margin-top:6px}
+.form{background:white;padding:16px;border-radius:14px;margin-top:24px}
+.form input{margin-bottom:10px}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">НАХОДИ</div>
+<div class="sub">Вещи находят новых хозяев</div>
+</header>
+<main>
+<input id="search" placeholder="Поиск товаров..." oninput="render()">
+<div class="categories">
+<button onclick="category='Все';render()">Все</button>
+<button onclick="category='Одежда';render()">Одежда</button>
+<button onclick="category='Обувь';render()">Обувь</button>
+<button onclick="category='Техника';render()">Техника</button>
+<button onclick="category='Дом';render()">Для дома</button>
+</div>
+<h2>Свежие объявления</h2>
+<div class="grid" id="products"></div>
+<div class="form">
+<h2>Разместить объявление</h2>
+<input id="name" placeholder="Название товара">
+<input id="price" type="number" placeholder="Цена, ₽">
+<select id="cat">
+<option>Одежда</option>
+<option>Обувь</option>
+<option>Техника</option>
+<option>Дом</option>
+</select>
+<button class="primary" onclick="addProduct()">Опубликовать</button>
+<p class="muted">Пока объявления сохраняются только на этом устройстве.</p>
+</div>
+</main>
+<script>
+let category='Все';
+let items=[
+{name:'Куртка',price:2500,cat:'Одежда',emoji:'🧥'},
+{name:'Кроссовки',price:1800,cat:'Обувь',emoji:'👟'},
+{name:'Смартфон',price:8500,cat:'Техника',emoji:'📱'},
+{name:'Настольная лампа',price:900,cat:'Дом',emoji:'💡'}
+];
+function render(){
+let q=document.getElementById('search').value.toLowerCase();
+document.getElementById('products').innerHTML=items.filter(x=>(category==='Все'||x.cat===category)&&x.name.toLowerCase().includes(q)).map(x=>`
+<div class="product">
+<div class="photo">${x.emoji||'📦'}</div>
+<div class="info">${x.name}<div class="price">${x.price} ₽</div><div class="muted">${x.cat}</div></div>
+</div>`).join('');
+}
+function addProduct(){
+let name=document.getElementById('name').value.trim();
+let price=Number(document.getElementById('price').value);
+if(!name||price<=0){alert('Заполните название и цену');return}
+items.unshift({name,price,cat:document.getElementById('cat').value,emoji:'📦'});
+document.getElementById('name').value='';
+document.getElementById('price').value='';
+render();
+alert('Объявление добавлено!');
+}
+render();
+</script>
+</body>
+</html>
