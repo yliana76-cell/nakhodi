@@ -1,51 +1,65 @@
 
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Находи — маркетплейс</title>
+<meta name="theme-color" content="#ffffff">
+<title>Находи — маркетплейс вещей</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f5f5f5;color:#222}
-header{background:#fff;padding:18px 16px;position:sticky;top:0}
-.logo{font-size:28px;font-weight:800;color:#159b68}
-.sub{color:#777;font-size:13px;margin-top:4px}
-main{padding:16px;max-width:700px;margin:auto}
-input,select{width:100%;padding:14px;border:1px solid #ddd;border-radius:12px;font-size:16px;background:white}
-button{border:0;border-radius:12px;padding:13px 18px;font-size:15px;font-weight:bold;cursor:pointer}
+body{margin:0;background:#f5f6f8;color:#20242c;font-family:Arial,sans-serif}
+header{background:white;padding:18px 5%;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 10px #0000000b;position:sticky;top:0;z-index:5}
+.logo{font-size:27px;font-weight:900;color:#159b68}
+.sub{font-size:12px;color:#777;margin-top:3px}
+button{border:0;border-radius:10px;padding:12px 17px;cursor:pointer;font-weight:bold}
 .primary{background:#159b68;color:white}
-.categories{display:flex;gap:8px;overflow:auto;margin:18px 0}
-.categories button{background:white;white-space:nowrap}
-h2{font-size:20px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.product{background:white;border-radius:14px;overflow:hidden}
-.photo{height:130px;background:#e8eee9;display:grid;place-items:center;font-size:45px}
+main{max-width:1000px;margin:auto;padding:20px 16px}
+h2{font-size:21px}
+.search{width:100%;padding:16px;border:1px solid #ddd;border-radius:12px;font-size:16px}
+.categories{display:flex;gap:8px;overflow-x:auto;padding:15px 0}
+.categories button{background:white;white-space:nowrap;border:1px solid #ddd}
+.categories button.active{background:#159b68;color:white}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:13px}
+.product{background:white;border-radius:14px;overflow:hidden;position:relative}
+.photo{height:155px;background:#e8edf0;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#888}
+.photo img{width:100%;height:100%;object-fit:cover}
 .info{padding:12px}
-.price{font-weight:bold;font-size:19px;margin-top:8px}
-.muted{color:#888;font-size:13px;margin-top:6px}
-.form{background:white;padding:16px;border-radius:14px;margin-top:24px}
-.form input{margin-bottom:10px}
+.price{font-size:19px;font-weight:bold;margin-top:8px}
+.muted{font-size:12px;color:#888;margin-top:7px}
+.heart{position:absolute;right:9px;top:9px;background:white;border-radius:50%;font-size:19px;padding:7px}
+.form{background:white;padding:18px;border-radius:14px;margin-top:25px}
+.form input,.form select{width:100%;padding:13px;margin:6px 0 12px;border:1px solid #ddd;border-radius:9px;font-size:15px}
+footer{text-align:center;padding:30px;color:#888;font-size:13px}
+@media(min-width:650px){.grid{grid-template-columns:repeat(3,1fr)}.photo{height:210px}}
 </style>
 </head>
 <body>
 <header>
+<div>
 <div class="logo">НАХОДИ</div>
 <div class="sub">Вещи находят новых хозяев</div>
-</header>
-<main>
-<input id="search" placeholder="Поиск товаров..." oninput="render()">
-<div class="categories">
-<button onclick="category='Все';render()">Все</button>
-<button onclick="category='Одежда';render()">Одежда</button>
-<button onclick="category='Обувь';render()">Обувь</button>
-<button onclick="category='Техника';render()">Техника</button>
-<button onclick="category='Дом';render()">Для дома</button>
 </div>
+<button class="primary" onclick="document.getElementById('form').scrollIntoView()">＋ Продать</button>
+</header>
+
+<main>
+<h2>Найди то, что ищешь</h2>
+<input class="search" id="search" placeholder="Поиск товаров..." oninput="render()">
+
+<div class="categories" id="categories">
+<button class="active" onclick="category('Все',this)">Все</button>
+<button onclick="category('Одежда',this)">Одежда</button>
+<button onclick="category('Обувь',this)">Обувь</button>
+<button onclick="category('Техника',this)">Техника</button>
+<button onclick="category('Дом',this)">Дом</button>
+<button onclick="category('Другое',this)">Другое</button>
+</div>
+
 <h2>Свежие объявления</h2>
 <div class="grid" id="products"></div>
-<div class="form">
+
+<section class="form" id="form">
 <h2>Разместить объявление</h2>
 <input id="name" placeholder="Название товара">
 <input id="price" type="number" placeholder="Цена, ₽">
@@ -54,38 +68,101 @@ h2{font-size:20px}
 <option>Обувь</option>
 <option>Техника</option>
 <option>Дом</option>
+<option>Другое</option>
 </select>
-<button class="primary" onclick="addProduct()">Опубликовать</button>
-<p class="muted">Пока объявления сохраняются только на этом устройстве.</p>
-</div>
+<input id="location" placeholder="Город">
+<input id="photo" type="file" accept="image/*">
+<button class="primary" onclick="addProduct()">Опубликовать объявление</button>
+<p class="muted">Объявления сохраняются в этом браузере на вашем устройстве.</p>
+</section>
 </main>
+
+<footer>НАХОДИ © 2026 · Вещи находят новых хозяев</footer>
+
 <script>
-let category='Все';
-let items=[
-{name:'Куртка',price:2500,cat:'Одежда',emoji:'🧥'},
-{name:'Кроссовки',price:1800,cat:'Обувь',emoji:'👟'},
-{name:'Смартфон',price:8500,cat:'Техника',emoji:'📱'},
-{name:'Настольная лампа',price:900,cat:'Дом',emoji:'💡'}
-];
+let items=JSON.parse(localStorage.getItem('nakhodi_items')||'[]');
+let favorites=JSON.parse(localStorage.getItem('nakhodi_favorites')||'[]');
+let selected='Все';
+
+function category(c,btn){
+selected=c;
+document.querySelectorAll('.categories button').forEach(b=>b.classList.remove('active'));
+btn.classList.add('active');
+render();
+}
+
 function render(){
 let q=document.getElementById('search').value.toLowerCase();
-document.getElementById('products').innerHTML=items.filter(x=>(category==='Все'||x.cat===category)&&x.name.toLowerCase().includes(q)).map(x=>`
+let list=items.filter(p=>
+(selected==='Все'||p.cat===selected)&&
+(p.name.toLowerCase().includes(q)||p.location.toLowerCase().includes(q))
+);
+document.getElementById('products').innerHTML=list.length?list.map(p=>`
 <div class="product">
-<div class="photo">${x.emoji||'📦'}</div>
-<div class="info">${x.name}<div class="price">${x.price} ₽</div><div class="muted">${x.cat}</div></div>
-</div>`).join('');
+<button class="heart" onclick="toggleFavorite(${p.id})">${favorites.includes(p.id)?'❤️':'♡'}</button>
+<div class="photo">${p.photo?`<img src="${p.photo}">`:'📦'}</div>
+<div class="info">
+<strong>${escapeHTML(p.name)}</strong>
+<div class="price">${Number(p.price).toLocaleString('ru-RU')} ₽</div>
+<div class="muted">${escapeHTML(p.cat)} · ${escapeHTML(p.location||'Город не указан')}</div>
+</div>
+</div>`).join(''):'<p>Пока объявлений нет. Будь первым продавцом!</p>';
 }
+
+function escapeHTML(s){
+return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function toggleFavorite(id){
+favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];
+localStorage.setItem('nakhodi_favorites',JSON.stringify(favorites));
+render();
+}
+
 function addProduct(){
 let name=document.getElementById('name').value.trim();
 let price=Number(document.getElementById('price').value);
-if(!name||price<=0){alert('Заполните название и цену');return}
-items.unshift({name,price,cat:document.getElementById('cat').value,emoji:'📦'});
+let cat=document.getElementById('cat').value;
+let location=document.getElementById('location').value.trim();
+let file=document.getElementById('photo').files[0];
+
+if(!name||!price||price<1){
+alert('Укажи название и правильную цену');
+return;
+}
+
+function save(photo){
+items.unshift({id:Date.now(),name,price,cat,location,photo});
+try{
+localStorage.setItem('nakhodi_items',JSON.stringify(items));
+}catch(e){
+items.shift();
+alert('Не хватает места для хранения фотографии. Попробуй другое фото.');
+return;
+}
 document.getElementById('name').value='';
 document.getElementById('price').value='';
+document.getElementById('location').value='';
+document.getElementById('photo').value='';
 render();
 alert('Объявление добавлено!');
+window.scrollTo({top:0,behavior:'smooth'});
 }
+
+if(file){
+if(file.size>2*1024*1024){
+alert('Выбери фотографию размером до 2 МБ');
+return;
+}
+let reader=new FileReader();
+reader.onload=e=>save(e.target.result);
+reader.readAsDataURL(file);
+}else save('');
+}
+
 render();
 </script>
 </body>
 </html>
+
+
