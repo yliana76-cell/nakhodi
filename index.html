@@ -13,6 +13,7 @@ header{background:#fff;padding:18px 5%;display:flex;align-items:center;justify-c
 .logo{font-size:28px;font-weight:900;color:#159b68}
 .sub{font-size:13px;color:#777;margin-top:3px}
 button{border:0;border-radius:12px;padding:13px 17px;font-size:15px;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6}
 .primary{background:#159b68;color:white}
 .secondary{background:#edf3ef;color:#176b4c}
 main{max-width:1000px;margin:auto;padding:20px 16px}
@@ -23,7 +24,7 @@ h2{font-size:21px;margin:26px 0 16px}
 .categories button.active{background:#159b68;color:#fff;border-color:#159b68}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .product{background:#fff;border-radius:14px;overflow:hidden;border:1px solid #eee}
-.photo{height:160px;background:#e8eee9;display:flex;align-items:center;justify-content:center;color:#8a948e;font-size:14px;overflow:hidden}
+.photo{height:160px;background:#e8eee9;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .photo img{width:100%;height:100%;object-fit:cover}
 .info{padding:12px}
 .price{font-weight:800;font-size:19px;margin-top:8px}
@@ -36,13 +37,17 @@ h2{font-size:21px;margin:26px 0 16px}
 .empty{padding:18px 0;color:#555;font-size:16px}
 .delete{background:#fff0f0;color:#b42318;padding:9px 12px;margin-top:10px;font-size:13px}
 .notice{font-size:12px;color:#777;line-height:1.45;margin-top:10px}
-.status{font-size:14px;line-height:1.5;margin:8px 0 14px;color:#555}
+.status{font-size:14px;line-height:1.5;margin:8px 0 14px;color:#555;overflow-wrap:anywhere}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 .hidden{display:none!important}
-@media(min-width:700px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.photo{height:190px}}
+@media(min-width:700px){
+.grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.photo{height:190px}
+}
 </style>
 </head>
 <body>
+
 <header>
   <div>
     <div class="logo">НАХОДИ</div>
@@ -52,108 +57,126 @@ h2{font-size:21px;margin:26px 0 16px}
 </header>
 
 <main>
-  <section class="auth">
-    <h2 style="margin-top:0">Личный кабинет</h2>
-    <div class="status" id="authStatus">Проверяем подключение…</div>
 
-    <div id="authForms">
-      <label for="email">Электронная почта</label>
-      <input id="email" type="email" autocomplete="email" placeholder="Ваша почта">
+<section class="auth">
+<h2 style="margin-top:0">Личный кабинет</h2>
+<div class="status" id="authStatus">Подключаем аккаунт…</div>
 
-      <label for="password">Пароль</label>
-      <input id="password" type="password" autocomplete="current-password" minlength="6" placeholder="Не менее 6 символов">
+<div id="authForms">
+<label for="email">Электронная почта</label>
+<input id="email" type="email" autocomplete="email" placeholder="Ваша почта">
 
-      <div class="actions">
-        <button class="primary" id="signInBtn" type="button">Войти</button>
-        <button class="secondary" id="signUpBtn" type="button">Регистрация</button>
-      </div>
-      <div class="notice">После регистрации проверьте почту. Если включено подтверждение email, перейдите по ссылке из письма.</div>
-    </div>
+<label for="password">Пароль</label>
+<input id="password" type="password" autocomplete="current-password" minlength="6" placeholder="Не менее 6 символов">
 
-    <div id="signedInActions" class="hidden">
-      <button class="secondary" id="signOutBtn" type="button">Выйти из аккаунта</button>
-    </div>
-  </section>
+<div class="actions">
+<button class="primary" id="signInBtn" type="button">Войти</button>
+<button class="secondary" id="signUpBtn" type="button">Регистрация</button>
+</div>
 
-  <h2>Найди то, что ищешь</h2>
-  <input class="search" id="search" placeholder="Поиск товаров..." oninput="render()">
+<div class="notice">
+После регистрации проверьте почту и подтвердите адрес по ссылке из письма.
+</div>
+</div>
 
-  <div class="categories">
-    <button class="active" data-cat="Все" onclick="setCategory('Все',this)">Все</button>
-    <button data-cat="Одежда" onclick="setCategory('Одежда',this)">Одежда</button>
-    <button data-cat="Обувь" onclick="setCategory('Обувь',this)">Обувь</button>
-    <button data-cat="Техника" onclick="setCategory('Техника',this)">Техника</button>
-    <button data-cat="Дом" onclick="setCategory('Дом',this)">Дом</button>
-    <button data-cat="Другое" onclick="setCategory('Другое',this)">Другое</button>
-  </div>
+<div id="signedInActions" class="hidden">
+<button class="secondary" id="signOutBtn" type="button">Выйти из аккаунта</button>
+</div>
+</section>
 
-  <h2>Свежие объявления</h2>
-  <div class="grid" id="products"></div>
-  <div class="empty" id="empty">Пока объявлений нет. Будь первым продавцом!</div>
+<h2>Найди то, что ищешь</h2>
+<input class="search" id="search" placeholder="Поиск товаров..." oninput="render()">
 
-  <section class="form">
-    <h2 style="margin-top:0">Разместить объявление</h2>
-    <form id="adForm">
-      <label for="name">Название товара</label>
-      <input id="name" maxlength="70" placeholder="Например, куртка Zara" required>
+<div class="categories">
+<button class="active" data-cat="Все" onclick="setCategory('Все',this)">Все</button>
+<button data-cat="Одежда" onclick="setCategory('Одежда',this)">Одежда</button>
+<button data-cat="Обувь" onclick="setCategory('Обувь',this)">Обувь</button>
+<button data-cat="Техника" onclick="setCategory('Техника',this)">Техника</button>
+<button data-cat="Дом" onclick="setCategory('Дом',this)">Дом</button>
+<button data-cat="Другое" onclick="setCategory('Другое',this)">Другое</button>
+</div>
 
-      <label for="price">Цена, ₽</label>
-      <input id="price" type="number" min="1" step="1" placeholder="Например, 1500" required>
+<h2>Свежие объявления</h2>
+<div class="grid" id="products"></div>
+<div class="empty" id="empty">Пока объявлений нет. Будь первым продавцом!</div>
 
-      <label for="cat">Категория</label>
-      <select id="cat" required>
-        <option value="Одежда">Одежда</option>
-        <option value="Обувь">Обувь</option>
-        <option value="Техника">Техника</option>
-        <option value="Дом">Дом</option>
-        <option value="Другое">Другое</option>
-      </select>
+<section class="form">
+<h2 style="margin-top:0">Разместить объявление</h2>
 
-      <label for="place">Город или район</label>
-      <input id="place" maxlength="60" placeholder="Например, Сочи, Дагомыс">
+<form id="adForm">
 
-      <label for="description">Описание</label>
-      <textarea id="description" maxlength="500" placeholder="Состояние, размер, особенности товара"></textarea>
+<label for="name">Название товара</label>
+<input id="name" maxlength="70" placeholder="Например, куртка Zara" required>
 
-      <label for="photo">Фотография товара</label>
-      <input id="photo" type="file" accept="image/*" required>
-      <img id="preview" class="preview" alt="Предпросмотр фотографии">
+<label for="price">Цена, ₽</label>
+<input id="price" type="number" min="1" step="1" placeholder="Например, 1500" required>
 
-      <button class="primary" type="submit" style="width:100%">Опубликовать объявление</button>
-      <div class="notice">Пока объявления сохраняются в браузере на этом устройстве. Общую базу подключим следующим этапом.</div>
-    </form>
-  </section>
+<label for="cat">Категория</label>
+<select id="cat" required>
+<option value="Одежда">Одежда</option>
+<option value="Обувь">Обувь</option>
+<option value="Техника">Техника</option>
+<option value="Дом">Дом</option>
+<option value="Другое">Другое</option>
+</select>
+
+<label for="place">Город или район</label>
+<input id="place" maxlength="60" placeholder="Например, Сочи, Дагомыс">
+
+<label for="description">Описание</label>
+<textarea id="description" maxlength="500" placeholder="Состояние, размер, особенности товара"></textarea>
+
+<label for="photo">Фотография товара</label>
+<input id="photo" type="file" accept="image/*" required>
+<img id="preview" class="preview" alt="Предпросмотр фотографии">
+
+<button class="primary" type="submit" style="width:100%">Опубликовать объявление</button>
+
+<div class="notice">
+Объявления пока сохраняются в браузере на этом устройстве.
+</div>
+</form>
+</section>
+
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <script>
+'use strict';
+
+// SUPABASE
 const SUPABASE_URL = 'https://tvjwsvhwuevigimqkylj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_Xfqvq6n7vMhflFFxWF4rGg_sOgVuGvi';
 
+// Адрес опубликованного приложения
+const SITE_URL = 'https://yliana76-cell.github.io/nakhodi/';
+
 const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
-  SUPABASE_KEY
+  SUPABASE_KEY,
+  {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true
+    }
+  }
 );
 
-const STORAGE_KEY = 'nakhodi_ads_v1';
-let ads = [];
-let selectedCategory = 'Все';
-let photoData = '';
-
-try {
-  ads = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-} catch(e) {
-  ads = [];
-}
+const authStatus = document.getElementById('authStatus');
+const authForms = document.getElementById('authForms');
+const signedInActions = document.getElementById('signedInActions');
 
 function showStatus(message) {
-  document.getElementById('authStatus').textContent = message;
+  authStatus.textContent = message;
 }
 
 function updateAuthUI(user) {
   const loggedIn = !!user;
-  document.getElementById('authForms').classList.toggle('hidden', loggedIn);
-  document.getElementById('signedInActions').classList.toggle('hidden', !loggedIn);
+
+  authForms.classList.toggle('hidden', loggedIn);
+  signedInActions.classList.toggle('hidden', !loggedIn);
 
   if(user) {
     showStatus('Вы вошли в аккаунт: ' + user.email);
@@ -162,46 +185,96 @@ function updateAuthUI(user) {
   }
 }
 
-async function checkSession() {
-  const {data, error} = await supabaseClient.auth.getSession();
+function readableError(error) {
+  const message = error?.message || 'Неизвестная ошибка';
 
-  if(error) {
-    showStatus('Ошибка подключения: ' + error.message);
-    return;
-  }
+  if(message.includes('Invalid login credentials'))
+    return 'Неверная почта или пароль.';
 
-  updateAuthUI(data.session?.user || null);
+  if(message.includes('Email not confirmed'))
+    return 'Сначала подтвердите почту по ссылке из письма.';
+
+  if(message.includes('User already registered'))
+    return 'Такая почта уже зарегистрирована. Попробуйте войти.';
+
+  if(message.includes('Failed to fetch'))
+    return 'Нет соединения с Supabase. Проверьте интернет.';
+
+  return message;
 }
 
+// ПРОВЕРКА СЕССИИ
+async function checkSession() {
+  try {
+    const {data, error} = await supabaseClient.auth.getSession();
+
+    if(error) {
+      showStatus('Ошибка: ' + readableError(error));
+      return;
+    }
+
+    updateAuthUI(data.session?.user || null);
+
+  } catch(error) {
+    showStatus('Ошибка подключения: ' + readableError(error));
+  }
+}
+
+// РЕГИСТРАЦИЯ
 document.getElementById('signUpBtn').addEventListener('click', async () => {
+
   const email = document.getElementById('email').value.trim();
   const password = document.getElementById('password').value;
 
-  if(!email || password.length < 6) {
-    showStatus('Введите почту и пароль не короче 6 символов.');
+  if(!email || !document.getElementById('email').checkValidity()) {
+    showStatus('Введите правильную электронную почту.');
     return;
   }
 
+  if(password.length < 6) {
+    showStatus('Пароль должен содержать минимум 6 символов.');
+    return;
+  }
+
+  const btn = document.getElementById('signUpBtn');
+  btn.disabled = true;
   showStatus('Создаём аккаунт…');
 
-  const {data, error} = await supabaseClient.auth.signUp({
-    email: email,
-    password: password
-  });
+  try {
 
-  if(error) {
-    showStatus('Ошибка регистрации: ' + error.message);
-    return;
-  }
+    const {data, error} = await supabaseClient.auth.signUp({
+      email: email,
+      password: password,
+      options: {
+        emailRedirectTo: SITE_URL
+      }
+    });
 
-  if(data.session) {
-    updateAuthUI(data.user);
-  } else {
-    showStatus('Регистрация создана. Проверьте почту и подтвердите адрес, если пришло письмо.');
+    if(error) {
+      showStatus('Ошибка регистрации: ' + readableError(error));
+      return;
+    }
+
+    if(data.session) {
+      updateAuthUI(data.user);
+    } else {
+      showStatus(
+        'Аккаунт создан. Проверьте почту ' +
+        email +
+        ' и подтвердите регистрацию. Затем вернитесь сюда и войдите.'
+      );
+    }
+
+  } catch(error) {
+    showStatus('Ошибка регистрации: ' + readableError(error));
+  } finally {
+    btn.disabled = false;
   }
 });
 
+// ВХОД
 document.getElementById('signInBtn').addEventListener('click', async () => {
+
   const email = document.getElementById('email').value.trim();
   const password = document.getElementById('password').value;
 
@@ -210,35 +283,65 @@ document.getElementById('signInBtn').addEventListener('click', async () => {
     return;
   }
 
+  const btn = document.getElementById('signInBtn');
+  btn.disabled = true;
   showStatus('Выполняется вход…');
 
-  const {data, error} = await supabaseClient.auth.signInWithPassword({
-    email: email,
-    password: password
-  });
+  try {
 
-  if(error) {
-    showStatus('Ошибка входа: ' + error.message);
-    return;
+    const {data, error} = await supabaseClient.auth.signInWithPassword({
+      email: email,
+      password: password
+    });
+
+    if(error) {
+      showStatus('Ошибка входа: ' + readableError(error));
+      return;
+    }
+
+    updateAuthUI(data.user);
+
+  } catch(error) {
+    showStatus('Ошибка входа: ' + readableError(error));
+  } finally {
+    btn.disabled = false;
   }
-
-  updateAuthUI(data.user);
 });
 
+// ВЫХОД
 document.getElementById('signOutBtn').addEventListener('click', async () => {
+
   const {error} = await supabaseClient.auth.signOut();
 
   if(error) {
-    showStatus('Ошибка выхода: ' + error.message);
+    showStatus('Ошибка выхода: ' + readableError(error));
     return;
   }
 
   updateAuthUI(null);
 });
 
+// СЛЕЖЕНИЕ ЗА СОСТОЯНИЕМ АВТОРИЗАЦИИ
 supabaseClient.auth.onAuthStateChange((_event, session) => {
   updateAuthUI(session?.user || null);
 });
+
+checkSession();
+
+
+// ОБЪЯВЛЕНИЯ
+const STORAGE_KEY = 'nakhodi_ads_v1';
+
+let ads = [];
+let selectedCategory = 'Все';
+let photoData = '';
+
+try {
+  ads = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  if(!Array.isArray(ads)) ads = [];
+} catch(e) {
+  ads = [];
+}
 
 function saveAds() {
   try {
@@ -252,25 +355,43 @@ function saveAds() {
 
 function setCategory(category, button) {
   selectedCategory = category;
-  document.querySelectorAll('.categories button').forEach(b => b.classList.remove('active'));
+
+  document.querySelectorAll('.categories button').forEach(b => {
+    b.classList.remove('active');
+  });
+
   button.classList.add('active');
   render();
 }
 
+// ОТОБРАЖЕНИЕ ТОВАРОВ
 function render() {
+
   const query = document.getElementById('search').value.trim().toLowerCase();
 
   const list = ads.filter(ad => {
-    const matchesCategory = selectedCategory === 'Все' || ad.category === selectedCategory;
-    const text = (ad.name + ' ' + ad.description + ' ' + ad.place + ' ' + ad.category).toLowerCase();
+    const matchesCategory =
+      selectedCategory === 'Все' ||
+      ad.category === selectedCategory;
+
+    const text = (
+      ad.name + ' ' +
+      ad.description + ' ' +
+      ad.place + ' ' +
+      ad.category
+    ).toLowerCase();
+
     return matchesCategory && text.includes(query);
   });
 
   const container = document.getElementById('products');
   container.innerHTML = '';
-  document.getElementById('empty').style.display = list.length ? 'none' : 'block';
+
+  document.getElementById('empty').style.display =
+    list.length ? 'none' : 'block';
 
   list.forEach(ad => {
+
     const card = document.createElement('article');
     card.className = 'product';
 
@@ -280,6 +401,7 @@ function render() {
     const img = document.createElement('img');
     img.src = ad.photo;
     img.alt = ad.name;
+
     photo.appendChild(img);
 
     const info = document.createElement('div');
@@ -290,11 +412,13 @@ function render() {
 
     const price = document.createElement('div');
     price.className = 'price';
-    price.textContent = Number(ad.price).toLocaleString('ru-RU') + ' ₽';
+    price.textContent =
+      Number(ad.price).toLocaleString('ru-RU') + ' ₽';
 
     const category = document.createElement('div');
     category.className = 'muted';
-    category.textContent = ad.category + (ad.place ? ' · ' + ad.place : '');
+    category.textContent =
+      ad.category + (ad.place ? ' · ' + ad.place : '');
 
     const desc = document.createElement('div');
     desc.className = 'muted';
@@ -311,13 +435,18 @@ function render() {
   });
 }
 
+// УДАЛЕНИЕ
 function deleteAd(id) {
   if(!confirm('Удалить это объявление?')) return;
+
   ads = ads.filter(ad => ad.id !== id);
+
   if(saveAds()) render();
 }
 
+// ЗАГРУЗКА ФОТО
 document.getElementById('photo').addEventListener('change', function() {
+
   const file = this.files && this.files[0];
   photoData = '';
 
@@ -344,19 +473,32 @@ document.getElementById('photo').addEventListener('change', function() {
   const reader = new FileReader();
 
   reader.onload = function() {
+
     const image = new Image();
 
     image.onload = function() {
+
       const max = 1000;
-      const scale = Math.min(1, max / Math.max(image.width, image.height));
+      const scale = Math.min(
+        1,
+        max / Math.max(image.width, image.height)
+      );
 
       const canvas = document.createElement('canvas');
+
       canvas.width = Math.round(image.width * scale);
       canvas.height = Math.round(image.height * scale);
 
-      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+      canvas.getContext('2d').drawImage(
+        image,
+        0,
+        0,
+        canvas.width,
+        canvas.height
+      );
 
       photoData = canvas.toDataURL('image/jpeg', 0.78);
+
       preview.src = photoData;
       preview.style.display = 'block';
     };
@@ -367,7 +509,9 @@ document.getElementById('photo').addEventListener('change', function() {
   reader.readAsDataURL(file);
 });
 
+// ПУБЛИКАЦИЯ
 document.getElementById('adForm').addEventListener('submit', function(event) {
+
   event.preventDefault();
 
   if(!photoData) {
@@ -388,9 +532,13 @@ document.getElementById('adForm').addEventListener('submit', function(event) {
   ads.unshift(ad);
 
   if(saveAds()) {
+
     this.reset();
+
     photoData = '';
+
     document.getElementById('preview').style.display = 'none';
+
     selectedCategory = 'Все';
 
     document.querySelectorAll('.categories button').forEach(b => {
@@ -398,15 +546,19 @@ document.getElementById('adForm').addEventListener('submit', function(event) {
     });
 
     render();
-    alert('Объявление сохранено в этом браузере. Общую публикацию подключим следующим этапом.');
-    window.scrollTo({top: 0, behavior: 'smooth'});
-  } else {
-    ads.shift();
+
+    alert('Объявление сохранено в этом браузере.');
+
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth'
+    });
   }
 });
 
-checkSession();
 render();
+
 </script>
 </body>
 </html>
+
