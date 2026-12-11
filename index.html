@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -36,6 +35,7 @@ button:disabled{opacity:.5}
 .meta{font-size:13px;color:#718078;margin:7px 0}
 .ad h3{margin:0;font-size:18px}
 .editbox{padding:12px;background:#f4f7f5;border-radius:10px;margin-top:12px}
+.chat-list{display:grid;gap:9px;margin:12px 0}.chat-item{border:1px solid #e1e9e4;border-radius:10px;padding:12px;background:#fff;text-align:left;color:#202923;width:100%}.chat-item small{display:block;color:#718078;margin-top:5px}.chat-window{border:1px solid #dfe8e2;border-radius:12px;padding:12px;margin-top:14px}.chat-messages{display:grid;gap:8px;max-height:360px;overflow:auto;margin:12px 0}.chat-bubble{padding:10px 12px;border-radius:12px;background:#eef3ef;max-width:88%;white-space:pre-wrap;overflow-wrap:anywhere}.chat-bubble.mine{background:#dff3e7;margin-left:auto}.chat-bubble small{display:block;color:#718078;font-size:11px;margin-top:5px}
 footer{text-align:center;color:#839088;font-size:12px;padding:25px}
 </style>
 </head>
@@ -97,6 +97,19 @@ footer{text-align:center;color:#839088;font-size:12px;padding:25px}
     <div id="myAds" class="ads"></div>
   </section>
 
+  <section id="messagesSection" class="card hidden">
+    <h2>Мои сообщения</h2>
+    <button class="secondary" onclick="loadConversations()">Обновить список</button>
+    <div id="conversationList" class="chat-list">Загрузка...</div>
+    <div id="chatWindow" class="chat-window hidden">
+      <h3 id="chatHeading" style="margin:0 0 8px">Переписка</h3>
+      <div id="chatMessages" class="chat-messages"></div>
+      <textarea id="chatInput" placeholder="Напишите сообщение..." rows="3"></textarea>
+      <button id="sendMessageButton" onclick="sendMessage()">Отправить</button>
+      <button class="secondary" onclick="refreshCurrentChat()">Обновить переписку</button>
+    </div>
+  </section>
+
   <section class="card">
     <h2>Найти объявление</h2>
     <input id="searchInput" placeholder="Что ищем?" oninput="loadAds()">
@@ -133,6 +146,7 @@ const BUCKET = 'product-photos';
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let currentUser = null;
 let myAdsCache = [];
+let currentConversation = null;
 
 function el(id){ return document.getElementById(id); }
 
@@ -164,6 +178,7 @@ function updateInterface(){
   if(currentUser){
     el('accountButtons').innerHTML=`
       <button class="secondary" onclick="showMyAds()">Мои объявления</button>
+      <button class="secondary" onclick="showMessages()">Мои сообщения</button>
       <button class="secondary" onclick="showPublish()">Подать объявление</button>
       <button onclick="signOut()">Выйти</button>`;
     el('publishSection').classList.remove('hidden');
@@ -172,6 +187,8 @@ function updateInterface(){
       '<button class="secondary" onclick="showAuth()">Войти / Регистрация</button>';
     el('publishSection').classList.add('hidden');
     el('mySection').classList.add('hidden');
+    el('messagesSection').classList.add('hidden');
+    currentConversation=null;
   }
 }
 
@@ -212,6 +229,8 @@ async function signOut(){
   currentUser=null;
   updateInterface();
   el('mySection').classList.add('hidden');
+  el('messagesSection').classList.add('hidden');
+  currentConversation=null;
   showMessage('Вы вышли из аккаунта.');
   await loadAds();
 }
@@ -296,6 +315,10 @@ function makeAdCard(ad, editable=false){
         <button onclick="saveAd('${ad.id}')">Сохранить изменения</button>
         <button class="secondary" onclick="toggleEdit('${ad.id}')">Отмена</button>
       </div>`;
+  }else if(currentUser && ad.seller_id && ad.seller_id!==currentUser.id){
+    controls=`<button onclick="startChat('${String(ad.id).replace(/'/g, '')}','${String(ad.seller_id).replace(/'/g, '')}')">Написать продавцу</button>`;
+  }else if(!currentUser){
+    controls='<button class="secondary" onclick="showAuth()">Войти, чтобы написать продавцу</button>';
   }
 
   return `<article class="ad">
@@ -391,6 +414,117 @@ async function deleteAd(id){
   showMessage('Объявление удалено.');
   await loadMyAds();
   await loadAds();
+}
+
+function showMessages(){
+  if(!currentUser){showAuth();return;}
+  el('messagesSection').classList.remove('hidden');
+  el('messagesSection').scrollIntoView({behavior:'smooth'});
+  loadConversations();
+}
+
+async function startChat(listingId,sellerId){
+  if(!currentUser){showAuth();return;}
+  if(sellerId===currentUser.id){showMessage('Нельзя написать самому себе.',true);return;}
+  clearMessage();
+  try{
+    let {data:conversation,error}=await db.from('conversations').select('*')
+      .eq('listing_id',listingId).eq('buyer_id',currentUser.id)
+      .eq('seller_id',sellerId).limit(1).maybeSingle();
+    if(error) throw error;
+    if(!conversation){
+      const created=await db.from('conversations').insert({
+        listing_id:listingId,buyer_id:currentUser.id,seller_id:sellerId
+      }).select('*').single();
+      if(created.error) throw created.error;
+      conversation=created.data;
+    }
+    await openChat(conversation);
+  }catch(error){
+    showMessage('Не удалось открыть переписку: '+error.message,true);
+  }
+}
+
+async function openChat(conversation){
+  currentConversation=conversation;
+  el('messagesSection').classList.remove('hidden');
+  el('chatWindow').classList.remove('hidden');
+  el('chatHeading').textContent='Переписка по объявлению №'+conversation.listing_id;
+  el('messagesSection').scrollIntoView({behavior:'smooth'});
+  await loadMessages();
+}
+
+async function loadConversations(){
+  if(!currentUser)return;
+  const box=el('conversationList');
+  box.textContent='Загружаем переписки...';
+  const {data,error}=await db.from('conversations').select('*')
+    .or('buyer_id.eq.'+currentUser.id+',seller_id.eq.'+currentUser.id)
+    .order('created_at',{ascending:false});
+  if(error){box.textContent='Не удалось загрузить переписки: '+error.message;return;}
+  if(!data||!data.length){box.textContent='Пока сообщений нет. Откройте объявление и нажмите «Написать продавцу».';return;}
+  const ids=[...new Set(data.map(c=>c.listing_id).filter(v=>v!==null))];
+  let titles={};
+  if(ids.length){
+    const listings=await db.from('listings').select('id,title').in('id',ids);
+    if(!listings.error)(listings.data||[]).forEach(a=>titles[a.id]=a.title);
+  }
+  box.innerHTML=data.map(c=>{
+    const other=c.buyer_id===currentUser.id?'Продавец':'Покупатель';
+    const title=titles[c.listing_id]||('Объявление №'+c.listing_id);
+    return `<button class="chat-item" onclick="openConversationById('${c.id}')"><strong>${escapeHTML(title)}</strong><small>${other} · Открыть переписку</small></button>`;
+  }).join('');
+  window.__nakhodiConversations=data;
+}
+
+async function openConversationById(id){
+  const list=window.__nakhodiConversations||[];
+  const conversation=list.find(c=>c.id===id);
+  if(conversation) await openChat(conversation);
+}
+
+async function loadMessages(){
+  if(!currentConversation)return;
+  const box=el('chatMessages');
+  box.textContent='Загружаем сообщения...';
+  const {data,error}=await db.from('messages').select('*')
+    .eq('conversation_id',currentConversation.id)
+    .order('created_at',{ascending:true});
+  if(error){box.textContent='Не удалось загрузить сообщения: '+error.message;return;}
+  if(!data||!data.length){box.textContent='Пока нет сообщений. Напишите первым.';return;}
+  box.innerHTML=data.map(m=>{
+    const mine=m.sender_id===currentUser.id;
+    const date=m.created_at?new Date(m.created_at).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'}):'';
+    return `<div class="chat-bubble${mine?' mine':''}">${escapeHTML(m.body)}<small>${mine?'Вы':'Собеседник'} · ${escapeHTML(date)}</small></div>`;
+  }).join('');
+  box.scrollTop=box.scrollHeight;
+}
+
+async function sendMessage(){
+  if(!currentUser||!currentConversation)return;
+  const input=el('chatInput');
+  const body=input.value.trim();
+  if(!body)return;
+  const button=el('sendMessageButton');
+  button.disabled=true;
+  try{
+    const {error}=await db.from('messages').insert({
+      conversation_id:currentConversation.id,
+      sender_id:currentUser.id,
+      body
+    });
+    if(error)throw error;
+    input.value='';
+    await loadMessages();
+  }catch(error){
+    showMessage('Не удалось отправить сообщение: '+error.message,true);
+  }finally{
+    button.disabled=false;
+  }
+}
+
+async function refreshCurrentChat(){
+  await loadMessages();
 }
 
 async function init(){
