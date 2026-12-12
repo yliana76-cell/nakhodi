@@ -201,35 +201,127 @@ function escapeHTML(value){
 return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-function favoriteStorageKey(){
-return 'nakhodi_favorites_'+(currentUser?currentUser.id:'guest');
+function favoriteStorageKey(userId){
+return 'nakhodi_favorites_'+(userId||'guest');
 }
 
-function loadFavoriteIds(){
+function getLocalFavorites(key){
 try{
-const saved=JSON.parse(localStorage.getItem(favoriteStorageKey())||'[]');
-favoriteIds=new Set(saved.map(String));
-}catch(error){favoriteIds=new Set()}
+const saved=JSON.parse(localStorage.getItem(key)||'[]');
+return Array.isArray(saved)?saved.map(String):[];
+}catch(error){return []}
 }
 
 function saveFavoriteIds(){
-try{localStorage.setItem(favoriteStorageKey(),JSON.stringify([...favoriteIds]))}
-catch(error){showMessage('Не удалось сохранить избранное на этом устройстве.',true)}
+try{
+localStorage.setItem(favoriteStorageKey(currentUser?.id),JSON.stringify([...favoriteIds]));
+}catch(error){
+showMessage('Не удалось сохранить избранное на этом устройстве.',true);
+}
+}
+
+async function loadFavoriteIds(){
+const accountKey=favoriteStorageKey(currentUser?.id);
+const accountFavorites=getLocalFavorites(accountKey);
+
+if(!currentUser){
+favoriteIds=new Set(accountFavorites);
+return;
+}
+
+const guestKey=favoriteStorageKey(null);
+const guestFavorites=getLocalFavorites(guestKey);
+
+const {data,error}=await db
+.from('favorites')
+.select('listing_id')
+.eq('user_id',currentUser.id);
+
+if(error){
+console.error('Ошибка загрузки избранного из аккаунта:',error);
+favoriteIds=new Set([...accountFavorites,...guestFavorites]);
+saveFavoriteIds();
+return;
+}
+
+const cloudFavorites=(data||[]).map(item=>String(item.listing_id));
+const merged=new Set([...cloudFavorites,...accountFavorites,...guestFavorites]);
+
+favoriteIds=merged;
+saveFavoriteIds();
+
+const cloudSet=new Set(cloudFavorites);
+const missing=[...merged].filter(id=>!cloudSet.has(id));
+
+if(missing.length){
+const rows=missing.map(id=>({
+user_id:currentUser.id,
+listing_id:id
+}));
+
+const {error:syncError}=await db
+.from('favorites')
+.upsert(rows,{onConflict:'user_id,listing_id',ignoreDuplicates:true});
+
+if(syncError){
+console.error('Не удалось перенести избранное в аккаунт:',syncError);
+}else{
+try{localStorage.removeItem(guestKey)}catch(error){}
+}
+}else{
+try{localStorage.removeItem(guestKey)}catch(error){}
+}
 }
 
 function isFavorite(id){return favoriteIds.has(String(id))}
 
 async function toggleFavorite(id,event){
 if(event)event.stopPropagation();
+
 id=String(id);
-if(favoriteIds.has(id)){
+const wasFavorite=favoriteIds.has(id);
+
+if(wasFavorite){
 favoriteIds.delete(id);
 }else{
 favoriteIds.add(id);
 }
+
 saveFavoriteIds();
 updateFavoriteButtons(id);
-if(!el('favoritesSection').classList.contains('hidden'))await loadFavorites();
+
+if(currentUser){
+let result;
+
+if(wasFavorite){
+result=await db
+.from('favorites')
+.delete()
+.eq('user_id',currentUser.id)
+.eq('listing_id',id);
+}else{
+result=await db
+.from('favorites')
+.upsert({
+user_id:currentUser.id,
+listing_id:id
+},{onConflict:'user_id,listing_id',ignoreDuplicates:true});
+}
+
+if(result.error){
+if(wasFavorite)favoriteIds.add(id);
+else favoriteIds.delete(id);
+
+saveFavoriteIds();
+updateFavoriteButtons(id);
+showMessage('Не удалось обновить избранное в аккаунте: '+result.error.message,true);
+return;
+}
+}
+
+if(!el('favoritesSection').classList.contains('hidden')){
+await loadFavorites();
+}
 }
 
 function updateFavoriteButtons(id){
@@ -241,6 +333,7 @@ button.innerHTML=active?'♥':'♡';
 button.setAttribute('aria-label',active?'Убрать из избранного':'В избранное');
 }
 });
+
 const detailButton=el('detailFavoriteButton');
 if(detailButton&&currentDetailAd&&String(currentDetailAd.id)===String(id)){
 const active=isFavorite(id);
@@ -336,10 +429,10 @@ const password=el('authPassword').value;
 const {data,error}=await db.auth.signInWithPassword({email,password});
 if(error){showMessage(error.message,true);return}
 currentUser=data.user;
-loadFavoriteIds();
+await loadFavoriteIds();
 hideAuth();
 updateInterface();
-showMessage('Вы вошли в аккаунт.');
+showMessage('Вы вошли в аккаунт. Избранное синхронизировано.');
 await loadAds();
 }
 
@@ -347,7 +440,7 @@ async function signOut(){
 const {error}=await db.auth.signOut();
 if(error){showMessage(error.message,true);return}
 currentUser=null;
-loadFavoriteIds();
+await loadFavoriteIds();
 updateInterface();
 el('mySection').classList.add('hidden');
 el('favoritesSection').classList.add('hidden');
@@ -507,11 +600,20 @@ loadFavorites();
 
 async function loadFavorites(){
 const box=el('favoriteAds');
-if(!favoriteIds.size){box.innerHTML='<p>Здесь пока пусто. Нажмите ♡ на понравившемся объявлении.</p>';return}
+if(!favoriteIds.size){
+box.innerHTML='<p>Здесь пока пусто. Нажмите ♡ на понравившемся объявлении.</p>';
+return;
+}
 const ids=[...favoriteIds];
 const {data,error}=await db.from('listings').select('*').in('id',ids).eq('status','active');
-if(error){box.innerHTML='<p>Не удалось загрузить избранное: '+escapeHTML(error.message)+'</p>';return}
-if(!data||!data.length){box.innerHTML='<p>Сохранённых активных объявлений пока нет.</p>';return}
+if(error){
+box.innerHTML='<p>Не удалось загрузить избранное: '+escapeHTML(error.message)+'</p>';
+return;
+}
+if(!data||!data.length){
+box.innerHTML='<p>Сохранённых активных объявлений пока нет.</p>';
+return;
+}
 box.innerHTML=data.map(ad=>makeAdCard(ad)).join('');
 }
 
@@ -560,7 +662,12 @@ if(!currentUser)return;
 if(!confirm('Удалить это объявление?'))return;
 const {error}=await db.from('listings').delete().eq('id',id).eq('seller_id',currentUser.id);
 if(error){showMessage('Не удалось удалить: '+error.message,true);return}
-favoriteIds.delete(String(id));saveFavoriteIds();
+favoriteIds.delete(String(id));
+saveFavoriteIds();
+if(currentUser){
+const {error:favoriteError}=await db.from('favorites').delete().eq('user_id',currentUser.id).eq('listing_id',String(id));
+if(favoriteError)console.error('Не удалось удалить запись избранного:',favoriteError);
+}
 showMessage('Объявление удалено.');
 await loadMyAds();await loadAds();await loadFavorites();
 }
@@ -660,14 +767,19 @@ async function refreshCurrentChat(){await loadMessages()}
 async function init(){
 const {data}=await db.auth.getSession();
 currentUser=data.session?.user||null;
-loadFavoriteIds();
+await loadFavoriteIds();
 updateInterface();
 await loadAds();
-db.auth.onAuthStateChange((_event,session)=>{
+
+db.auth.onAuthStateChange(async(_event,session)=>{
 currentUser=session?.user||null;
-loadFavoriteIds();
+await loadFavoriteIds();
 updateInterface();
-loadAds();
+await loadAds();
+
+if(!el('favoritesSection').classList.contains('hidden')){
+await loadFavorites();
+}
 });
 }
 
