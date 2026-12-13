@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -7,19 +8,18 @@
 <title>Находи — маркетплейс вещей</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--green:#159b68;--green-dark:#087c50;--bg:#f5f6f7;--text:#202522;--muted:#858d88;--line:#e9ecea}
+:root{--green:#159b68;--dark:#087c50;--bg:#f5f6f7;--text:#202522;--muted:#858d88;--line:#e9ecea}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding-bottom:90px}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding-bottom:95px}
 button,input,textarea,select{font:inherit}
 button{cursor:pointer}
 header{background:#fff;position:sticky;top:0;z-index:20;border-bottom:1px solid var(--line)}
 .header-inner{max-width:1180px;margin:auto;padding:13px 18px;display:flex;align-items:center;gap:14px}
 .logo{font-size:25px;font-weight:900;letter-spacing:-1px;color:var(--green);white-space:nowrap}
 .header-city{margin-left:auto;color:#68716b;font-size:13px}
-.header-user{border:0;background:#f0f7f3;color:var(--green-dark);padding:10px 13px;border-radius:12px;font-weight:700;white-space:nowrap}
+.header-user{border:0;background:#f0f7f3;color:var(--dark);padding:10px 13px;border-radius:12px;font-weight:700;white-space:nowrap}
 main{max-width:1180px;margin:auto;padding:18px}
-.screen{display:none}
-.screen.active{display:block}
+.screen{display:none}.screen.active{display:block}
 .hero{background:linear-gradient(120deg,#087c50,#20b879);border-radius:24px;padding:24px;color:white;margin-bottom:20px}
 .hero h1{font-size:clamp(24px,5vw,36px);line-height:1.12;margin:0 0 9px}
 .hero p{margin:0 0 18px;color:#e5fff2}
@@ -32,7 +32,7 @@ main{max-width:1180px;margin:auto;padding:18px}
 .categories{display:flex;gap:9px;overflow-x:auto;padding:2px 0 9px;scrollbar-width:none}
 .categories::-webkit-scrollbar{display:none}
 .cat{white-space:nowrap;border:1px solid var(--line);background:#fff;border-radius:30px;padding:10px 15px;color:#444;font-size:13px}
-.cat.active{background:#e4f6ed;color:var(--green-dark);border-color:#bde8d1;font-weight:700}
+.cat.active{background:#e4f6ed;color:var(--dark);border-color:#bde8d1;font-weight:700}
 .filters{display:flex;gap:9px;margin:12px 0;flex-wrap:wrap}
 .filters input,.filters select{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px;min-width:0;flex:1}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}
@@ -63,11 +63,18 @@ main{max-width:1180px;margin:auto;padding:18px}
 .form-note{font-size:12px;color:var(--muted);line-height:1.5}
 .auth-actions{display:flex;gap:9px;flex-wrap:wrap}
 .auth-actions button{flex:1}
+
+/* Поле пароля с глазком */
+.password-wrap{position:relative;display:flex;align-items:center}
+.password-wrap input{width:100%;padding-right:54px!important}
+.password-eye{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:transparent;color:#59635d;font-size:21px;border-radius:10px}
+.password-eye:focus{outline:2px solid #bde8d1}
+
 .bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:30;background:#ffffffed;backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center}
 .nav-inner{width:100%;max-width:700px;display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
 .nav-btn{border:0;background:transparent;color:#858d88;padding:7px 2px 5px;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px}
 .nav-btn .ico{font-size:21px;line-height:24px}
-.nav-btn.active{color:var(--green-dark);background:#eaf7f0;font-weight:800}
+.nav-btn.active{color:var(--dark);background:#eaf7f0;font-weight:800}
 .overlay{display:none;position:fixed;inset:0;background:#0008;z-index:60;overflow:auto;padding:18px}
 .overlay.show{display:block}
 .modal{background:#fff;border-radius:20px;max-width:700px;margin:20px auto;padding:18px;position:relative}
@@ -158,7 +165,7 @@ main{max-width:1180px;margin:auto;padding:18px}
   <div class="field"><label>Город</label><input id="adCity" placeholder="Ваш город"></div>
   <div class="field"><label>Фотографии — до 10 штук</label><input id="adPhotos" type="file" accept="image/*" multiple onchange="previewPhotos()"></div>
   <div id="photoPreview" class="thumb-row"></div>
-  <p class="form-note">Добавьте реальные фотографии товара. Максимальный размер одного файла — 8 МБ.</p>
+  <p class="form-note">Добавьте фотографии товара. Максимальный размер одного файла — 8 МБ.</p>
   <button class="primary" id="publishButton" onclick="publishAd()">Опубликовать объявление</button>
  </div>
 </section>
@@ -178,8 +185,17 @@ main{max-width:1180px;margin:auto;padding:18px}
   <h2>Личный кабинет</h2>
   <div id="profileInfo" class="muted">Вы не вошли в аккаунт.</div>
   <div id="authBlock">
-   <div class="field"><label>Электронная почта</label><input id="authEmail" type="email" placeholder="name@example.com"></div>
-   <div class="field"><label>Пароль</label><input id="authPassword" type="password" placeholder="Не менее 6 символов"></div>
+   <div class="field">
+    <label>Электронная почта</label>
+    <input id="authEmail" type="email" placeholder="name@example.com" autocomplete="email">
+   </div>
+   <div class="field">
+    <label>Пароль</label>
+    <div class="password-wrap">
+     <input id="authPassword" type="password" placeholder="Не менее 6 символов" autocomplete="current-password">
+     <button type="button" class="password-eye" id="passwordEye" onclick="togglePassword()" aria-label="Показать пароль" title="Показать пароль">👁</button>
+    </div>
+   </div>
    <div class="auth-actions">
     <button class="primary" onclick="signIn()">Войти</button>
     <button class="secondary" onclick="signUp()">Регистрация</button>
@@ -195,7 +211,7 @@ main{max-width:1180px;margin:auto;padding:18px}
 <section class="screen" id="messagesScreen">
  <div class="section-head"><h2>Сообщения</h2></div>
  <div class="panel">
-  <p class="muted">Раздел переписки подключим к существующей структуре чатов после проверки текущих таблиц. Ваши объявления и аккаунт продолжают работать.</p>
+  <p class="muted">Раздел переписки подключим отдельно после проверки текущих таблиц.</p>
  </div>
 </section>
 </main>
@@ -262,6 +278,18 @@ function notify(message){
  clearTimeout(window.toastTimer);
  window.toastTimer=setTimeout(()=>el.classList.remove("show"),3000);
 }
+
+/* Показать или скрыть пароль */
+function togglePassword(){
+ const input=$("authPassword");
+ const eye=$("passwordEye");
+ const showing=input.type==="password";
+ input.type=showing?"text":"password";
+ eye.textContent=showing?"🙈":"👁";
+ eye.setAttribute("aria-label",showing?"Скрыть пароль":"Показать пароль");
+ eye.title=showing?"Скрыть пароль":"Показать пароль";
+}
+
 function showScreen(name){
  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
  const target=$(name+"Screen");
@@ -368,7 +396,9 @@ async function updateProfile(){
  }catch(error){
   console.error("Ошибка профиля:",error);
   $("accountButton").textContent="Войти";
- }
+  $("authBlock").style.display="block";
+  $("loggedActions").style.display="none";
+}
 }
 async function signUp(){
  const email=$("authEmail").value.trim();
@@ -396,7 +426,7 @@ async function signOut(){
  currentUser=null;
  await updateProfile();
  notify("Вы вышли из аккаунта.");
- showScreen("home");
+ showScreen("profile");
 }
 async function loadFavoriteIds(){
  const local=JSON.parse(localStorage.getItem("nakhodi_favorites")||"[]");
