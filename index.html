@@ -64,11 +64,12 @@ main{max-width:1180px;margin:auto;padding:18px}
 .auth-actions{display:flex;gap:9px;flex-wrap:wrap}
 .auth-actions button{flex:1}
 
-/* Поле пароля с глазком */
-.password-wrap{position:relative;display:flex;align-items:center}
-.password-wrap input{width:100%;padding-right:54px!important}
-.password-eye{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:transparent;color:#59635d;font-size:21px;border-radius:10px}
-.password-eye:focus{outline:2px solid #bde8d1}
+/* Исправленное поле пароля: глаз всегда виден */
+.password-wrap{position:relative!important;display:block!important;width:100%!important}
+.password-wrap input{display:block!important;width:100%!important;padding-right:64px!important}
+.password-eye{display:flex!important;visibility:visible!important;opacity:1!important;position:absolute!important;z-index:5!important;right:8px!important;top:50%!important;transform:translateY(-50%)!important;width:44px!important;height:44px!important;align-items:center!important;justify-content:center!important;border:0!important;border-radius:10px!important;background:#eaf7f0!important;color:#087c50!important;padding:0!important;margin:0!important;box-shadow:none!important;-webkit-appearance:none!important;appearance:none!important;cursor:pointer!important}
+.password-eye svg{display:block!important;width:24px!important;height:24px!important;stroke:currentColor!important}
+.password-eye:focus{outline:2px solid #bde8d1!important}
 
 .bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:30;background:#ffffffed;backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center}
 .nav-inner{width:100%;max-width:700px;display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
@@ -193,7 +194,9 @@ main{max-width:1180px;margin:auto;padding:18px}
     <label>Пароль</label>
     <div class="password-wrap">
      <input id="authPassword" type="password" placeholder="Не менее 6 символов" autocomplete="current-password">
-     <button type="button" class="password-eye" id="passwordEye" onclick="togglePassword()" aria-label="Показать пароль" title="Показать пароль">👁</button>
+     <button type="button" class="password-eye" id="passwordEye" onclick="togglePassword();return false;" aria-label="Показать пароль" title="Показать пароль">
+      <svg id="passwordEyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+     </button>
     </div>
    </div>
    <div class="auth-actions">
@@ -283,9 +286,14 @@ function notify(message){
 function togglePassword(){
  const input=$("authPassword");
  const eye=$("passwordEye");
+ const icon=$("passwordEyeIcon");
  const showing=input.type==="password";
  input.type=showing?"text":"password";
- eye.textContent=showing?"🙈":"👁";
+ if(showing){
+  icon.innerHTML='<path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 002.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0112 5c6.4 0 10 7 10 7a16 16 0 01-3.1 3.9"/><path d="M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.2 0 2.3-.2 3.3-.6"/>';
+ }else{
+  icon.innerHTML='<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>';
+ }
  eye.setAttribute("aria-label",showing?"Скрыть пароль":"Показать пароль");
  eye.title=showing?"Скрыть пароль":"Показать пароль";
 }
@@ -398,7 +406,7 @@ async function updateProfile(){
   $("accountButton").textContent="Войти";
   $("authBlock").style.display="block";
   $("loggedActions").style.display="none";
-}
+ }
 }
 async function signUp(){
  const email=$("authEmail").value.trim();
