@@ -630,7 +630,7 @@ async function loadMyAds(){
   $("myAdsList").innerHTML='<div class="empty">У вас пока нет объявлений.</div>';
   return;
  }
- $("myAdsList").innerHTML=data.map(ad=>{
+  $("myAdsList").innerHTML=data.map(ad=>{
   const image=adImage(ad);
   return `<div class="list-row">${image?`<img src="${esc(image)}">`:`<div class="no-photo" style="width:76px;height:76px">⌂</div>`}
   <div class="list-row-info"><strong>${esc(ad.title)}</strong><div class="muted">${money(ad.price)} · ${esc(ad.status||"")}</div>
