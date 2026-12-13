@@ -7,11 +7,7 @@
 <title>Находи — маркетплейс вещей</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{
- --green:#159b68;--green-dark:#087c50;--bg:#f5f6f7;
- --text:#202522;--muted:#858d88;--line:#e9ecea;
- --white:#fff;--radius:18px;
-}
+:root{--green:#159b68;--green-dark:#087c50;--bg:#f5f6f7;--text:#202522;--muted:#858d88;--line:#e9ecea}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding-bottom:90px}
 button,input,textarea,select{font:inherit}
@@ -19,9 +15,8 @@ button{cursor:pointer}
 header{background:#fff;position:sticky;top:0;z-index:20;border-bottom:1px solid var(--line)}
 .header-inner{max-width:1180px;margin:auto;padding:13px 18px;display:flex;align-items:center;gap:14px}
 .logo{font-size:25px;font-weight:900;letter-spacing:-1px;color:var(--green);white-space:nowrap}
-.logo span{color:#202522}
 .header-city{margin-left:auto;color:#68716b;font-size:13px}
-.header-user{border:0;background:#f0f7f3;color:var(--green-dark);padding:10px 13px;border-radius:12px;font-weight:700}
+.header-user{border:0;background:#f0f7f3;color:var(--green-dark);padding:10px 13px;border-radius:12px;font-weight:700;white-space:nowrap}
 main{max-width:1180px;margin:auto;padding:18px}
 .screen{display:none}
 .screen.active{display:block}
@@ -41,8 +36,7 @@ main{max-width:1180px;margin:auto;padding:18px}
 .filters{display:flex;gap:9px;margin:12px 0;flex-wrap:wrap}
 .filters input,.filters select{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px;min-width:0;flex:1}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}
-.ad-card{background:#fff;border-radius:17px;overflow:hidden;border:1px solid #eef0ef;cursor:pointer;min-width:0;transition:transform .15s}
-.ad-card:active{transform:scale(.985)}
+.ad-card{background:#fff;border-radius:17px;overflow:hidden;border:1px solid #eef0ef;cursor:pointer;min-width:0}
 .ad-photo{height:190px;background:#edf0ee;position:relative;overflow:hidden}
 .ad-photo-track{height:100%;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
 .ad-photo-track::-webkit-scrollbar{display:none}
@@ -105,6 +99,7 @@ main{max-width:1180px;margin:auto;padding:18px}
  main{padding:13px}
  .header-inner{padding:11px 14px}
  .header-city{display:none}
+ .header-user{margin-left:auto;padding:10px 12px}
  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
  .ad-photo{height:clamp(135px,43vw,205px)}
  .ad-info{padding:10px}
@@ -120,7 +115,7 @@ main{max-width:1180px;margin:auto;padding:18px}
 
 <header>
  <div class="header-inner">
-<div class="logo">Находи</div>
+  <div class="logo">Находи</div>
   <div class="header-city" id="cityLabel">Вещи рядом с тобой</div>
   <button class="header-user" id="accountButton" onclick="showScreen('profile')">Войти</button>
  </div>
@@ -136,10 +131,8 @@ main{max-width:1180px;margin:auto;padding:18px}
    <button onclick="renderAds()">Найти</button>
   </div>
  </div>
-
  <div class="section-head"><h2>Категории</h2></div>
  <div class="categories" id="categories"></div>
-
  <div class="filters">
   <input id="cityFilter" placeholder="Город" oninput="renderAds()">
   <select id="sortFilter" onchange="renderAds()">
@@ -148,7 +141,6 @@ main{max-width:1180px;margin:auto;padding:18px}
    <option value="expensive">Сначала дороже</option>
   </select>
  </div>
-
  <div class="section-head">
   <h2 id="adsHeading">Свежие объявления</h2>
   <span class="muted" id="adsCount"></span>
@@ -244,35 +236,36 @@ main{max-width:1180px;margin:auto;padding:18px}
 <div class="toast" id="toast"></div>
 
 <script>
-const SUPABASE_URL = "https://tvjwsvhwuevigimqkylj.supabase.co";
-const SUPABASE_KEY = "sb_publishable_Xfqvq6n7vMhflFFxWF4rGg_sOgVuGvi";
-const BUCKET = "product-photos";
-const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const SUPABASE_URL="https://tvjwsvhwuevigimqkylj.supabase.co";
+const SUPABASE_KEY="sb_publishable_Xfqvq6n7vMhflFFxWF4rGg_sOgVuGvi";
+const BUCKET="product-photos";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
-const CATEGORIES = [
- "Все категории","Недвижимость","Транспорт","Электроника",
- "Дом и сад","Одежда и обувь","Услуги","Работа","Животные","Другое"
-];
+const CATEGORIES=["Все категории","Недвижимость","Транспорт","Электроника","Дом и сад","Одежда и обувь","Услуги","Работа","Животные","Другое"];
 
-let currentUser = null;
-let allAds = [];
-let selectedCategory = "Все категории";
-let favoriteIds = new Set(JSON.parse(localStorage.getItem("nakhodi_favorites")||"[]"));
-let currentAd = null;
-let currentPhotoIndex = 0;
-let selectedFiles = [];
+let currentUser=null;
+let allAds=[];
+let selectedCategory="Все категории";
+let favoriteIds=new Set(JSON.parse(localStorage.getItem("nakhodi_favorites")||"[]"));
+let currentAd=null;
+let currentPhotoIndex=0;
+let selectedFiles=[];
 
 function $(id){return document.getElementById(id)}
 function esc(value){
  return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 function notify(message){
- const el=$("toast");el.textContent=message;el.classList.add("show");
- clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.classList.remove("show"),3000);
+ const el=$("toast");
+ el.textContent=message;
+ el.classList.add("show");
+ clearTimeout(window.toastTimer);
+ window.toastTimer=setTimeout(()=>el.classList.remove("show"),3000);
 }
 function showScreen(name){
  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
- const target=$(name+"Screen");if(target)target.classList.add("active");
+ const target=$(name+"Screen");
+ if(target)target.classList.add("active");
  document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.screen===name));
  if(name==="favorites")renderFavorites();
  if(name==="my")loadMyAds();
@@ -285,7 +278,9 @@ function setupCategories(){
  $("adCategory").innerHTML=CATEGORIES.filter(c=>c!=="Все категории").map(c=>`<option>${esc(c)}</option>`).join("");
 }
 function chooseCategory(category){
- selectedCategory=category;setupCategories();renderAds();
+ selectedCategory=category;
+ setupCategories();
+ renderAds();
 }
 function adPhotos(ad){
  let photos=[];
@@ -294,20 +289,16 @@ function adPhotos(ad){
  if(!photos.length&&ad.image_url)photos=[ad.image_url];
  return photos.filter(Boolean);
 }
-function adImage(ad){
- const photos=adPhotos(ad);return photos[0]||"";
-}
-function money(value){
- const n=Number(value||0);
- return n.toLocaleString("ru-RU")+" ₽";
-}
+function adImage(ad){return adPhotos(ad)[0]||""}
+function money(value){return Number(value||0).toLocaleString("ru-RU")+" ₽"}
+
 function renderCard(ad){
  const id=String(ad.id);
  const liked=favoriteIds.has(id);
  const photos=adPhotos(ad);
  const gallery=photos.length
-  ? photos.map(url=>`<img class="ad-photo-slide" src="${esc(url)}" loading="lazy" alt="Фото товара">`).join("")
-  : `<div class="no-photo">⌂</div>`;
+  ?photos.map(url=>`<img class="ad-photo-slide" src="${esc(url)}" loading="lazy" alt="Фото товара">`).join("")
+  :`<div class="no-photo">⌂</div>`;
  return `<article class="ad-card" onclick="openDetail('${esc(id)}')">
   <div class="ad-photo">
    <div class="ad-photo-track" aria-label="Фотографии объявления">${gallery}</div>
@@ -351,41 +342,61 @@ function renderAds(){
 }
 async function loadAds(){
  $("adsGrid").innerHTML='<div class="empty">Загружаем объявления…</div>';
- const {data,error}=await db.from("listings").select("*").eq("status","active").order("created_at",{ascending:false}).limit(100);
- if(error){
-  const fallback=await db.from("listings").select("*").order("created_at",{ascending:false}).limit(100);
-  if(fallback.error){$("adsGrid").innerHTML='<div class="empty">Не удалось загрузить объявления. Проверьте подключение.</div>';return}
-  allAds=fallback.data||[];
- }else allAds=data||[];
- renderAds();
+ try{
+  const {data,error}=await db.from("listings").select("*").eq("status","active").order("created_at",{ascending:false}).limit(100);
+  if(error){
+   const fallback=await db.from("listings").select("*").order("created_at",{ascending:false}).limit(100);
+   if(fallback.error)throw fallback.error;
+   allAds=fallback.data||[];
+  }else{
+   allAds=data||[];
+  }
+  renderAds();
+ }catch(error){
+  console.error("Ошибка загрузки объявлений:",error);
+  $("adsGrid").innerHTML='<div class="empty">Не удалось загрузить объявления. Проверьте подключение к базе данных.</div>';
+ }
 }
 async function updateProfile(){
- const {data}=await db.auth.getUser();
- currentUser=data?.user||null;
- $("accountButton").textContent=currentUser?"Кабинет":"Войти";
- $("authBlock").style.display=currentUser?"none":"block";
- $("loggedActions").style.display=currentUser?"block":"none";
- $("profileInfo").textContent=currentUser?("Вы вошли: "+currentUser.email):"Вы не вошли в аккаунт.";
+ try{
+  const {data}=await db.auth.getUser();
+  currentUser=data?.user||null;
+  $("accountButton").textContent=currentUser?"Кабинет":"Войти";
+  $("authBlock").style.display=currentUser?"none":"block";
+  $("loggedActions").style.display=currentUser?"block":"none";
+  $("profileInfo").textContent=currentUser?("Вы вошли: "+currentUser.email):"Вы не вошли в аккаунт.";
+ }catch(error){
+  console.error("Ошибка профиля:",error);
+  $("accountButton").textContent="Войти";
+ }
 }
 async function signUp(){
- const email=$("authEmail").value.trim(),password=$("authPassword").value;
+ const email=$("authEmail").value.trim();
+ const password=$("authPassword").value;
  if(!email||password.length<6){notify("Введите почту и пароль не короче 6 символов.");return}
  const {error}=await db.auth.signUp({email,password});
  if(error){notify(error.message);return}
  notify("Регистрация отправлена. Проверьте почту для подтверждения.");
 }
 async function signIn(){
- const email=$("authEmail").value.trim(),password=$("authPassword").value;
+ const email=$("authEmail").value.trim();
+ const password=$("authPassword").value;
  if(!email||!password){notify("Введите почту и пароль.");return}
  const {data,error}=await db.auth.signInWithPassword({email,password});
  if(error){notify(error.message);return}
- currentUser=data.user;await updateProfile();await loadFavoriteIds();
- notify("Вы вошли в аккаунт.");showScreen("home");
+ currentUser=data.user;
+ await updateProfile();
+ await loadFavoriteIds();
+ notify("Вы вошли в аккаунт.");
+ showScreen("home");
 }
 async function signOut(){
  const {error}=await db.auth.signOut();
  if(error){notify(error.message);return}
- currentUser=null;updateProfile();notify("Вы вышли из аккаунта.");showScreen("home");
+ currentUser=null;
+ await updateProfile();
+ notify("Вы вышли из аккаунта.");
+ showScreen("home");
 }
 async function loadFavoriteIds(){
  const local=JSON.parse(localStorage.getItem("nakhodi_favorites")||"[]");
@@ -399,7 +410,8 @@ async function loadFavoriteIds(){
 }
 async function toggleFavorite(id){
  id=String(id);
- if(favoriteIds.has(id))favoriteIds.delete(id);else favoriteIds.add(id);
+ if(favoriteIds.has(id))favoriteIds.delete(id);
+ else favoriteIds.add(id);
  localStorage.setItem("nakhodi_favorites",JSON.stringify([...favoriteIds]));
  renderAds();
  if(currentUser){
@@ -437,41 +449,57 @@ function openDetail(id){
  $("detailOverlay").classList.add("show");
 }
 function setDetailPhoto(index){
- const photos=adPhotos(currentAd);if(!photos[index])return;
- currentPhotoIndex=index;$("detailImage").src=photos[index];
+ const photos=adPhotos(currentAd);
+ if(!photos[index])return;
+ currentPhotoIndex=index;
+ $("detailImage").src=photos[index];
  document.querySelectorAll("#detailThumbs .thumb").forEach((el,i)=>el.classList.toggle("active",i===index));
 }
 function openPhotoViewer(){
- const photos=adPhotos(currentAd);if(!photos.length)return;
- updatePhotoViewer();$("photoViewer").classList.add("show");
+ const photos=adPhotos(currentAd);
+ if(!photos.length)return;
+ updatePhotoViewer();
+ $("photoViewer").classList.add("show");
 }
 function updatePhotoViewer(){
- const photos=adPhotos(currentAd);if(!photos.length)return;
+ const photos=adPhotos(currentAd);
+ if(!photos.length)return;
  $("photoViewerImage").src=photos[currentPhotoIndex];
  $("photoViewerCount").textContent=(currentPhotoIndex+1)+" / "+photos.length;
- const arrows=photos.length>1;
- document.querySelectorAll(".photo-viewer-arrow").forEach(el=>el.style.display=arrows?"block":"none");
+ document.querySelectorAll(".photo-viewer-arrow").forEach(el=>el.style.display=photos.length>1?"block":"none");
 }
 function stepViewerPhoto(direction){
- const photos=adPhotos(currentAd);if(photos.length<2)return;
+ const photos=adPhotos(currentAd);
+ if(photos.length<2)return;
  currentPhotoIndex=(currentPhotoIndex+direction+photos.length)%photos.length;
- setDetailPhoto(currentPhotoIndex);updatePhotoViewer();
+ setDetailPhoto(currentPhotoIndex);
+ updatePhotoViewer();
 }
 function closePhotoViewer(){$("photoViewer").classList.remove("show")}
 function closeDetail(){$("detailOverlay").classList.remove("show");closePhotoViewer()}
 function contactSeller(){
- if(!currentUser){closeDetail();showScreen("profile");notify("Войдите в аккаунт, чтобы связаться с продавцом.");return}
+ if(!currentUser){
+  closeDetail();
+  showScreen("profile");
+  notify("Войдите в аккаунт, чтобы связаться с продавцом.");
+  return;
+ }
  if(currentAd&&currentAd.seller_id===currentUser.id){notify("Это ваше объявление.");return}
- notify("Объявление открыто. Подключение переписки проверим отдельно.");
+ notify("Подключение переписки добавим отдельно.");
 }
 function previewPhotos(){
  const files=[...$("adPhotos").files];
  if(files.length>10){notify("Можно добавить не более 10 фотографий.");$("adPhotos").value="";selectedFiles=[];return}
- for(const f of files){if(f.size>8*1024*1024){notify("Файл "+f.name+" больше 8 МБ.");$("adPhotos").value="";selectedFiles=[];return}}
+ for(const f of files){
+  if(f.size>8*1024*1024){notify("Файл "+f.name+" больше 8 МБ.");$("adPhotos").value="";selectedFiles=[];return}
+ }
  selectedFiles=files;
  $("photoPreview").innerHTML="";
  files.forEach(file=>{
-  const img=document.createElement("img");img.className="thumb";img.src=URL.createObjectURL(file);$("photoPreview").appendChild(img);
+  const img=document.createElement("img");
+  img.className="thumb";
+  img.src=URL.createObjectURL(file);
+  $("photoPreview").appendChild(img);
  });
 }
 async function uploadPhotos(files){
@@ -488,11 +516,16 @@ async function uploadPhotos(files){
 }
 async function publishAd(){
  if(!currentUser){notify("Сначала войдите в аккаунт.");showScreen("profile");return}
- const title=$("adTitle").value.trim(),description=$("adDescription").value.trim();
- const price=Number($("adPrice").value),category=$("adCategory").value,city=$("adCity").value.trim();
+ const title=$("adTitle").value.trim();
+ const description=$("adDescription").value.trim();
+ const price=Number($("adPrice").value);
+ const category=$("adCategory").value;
+ const city=$("adCity").value.trim();
  if(!title||!description||!city||$("adPrice").value===""){notify("Заполните название, описание, цену и город.");return}
  if(price<0||!Number.isFinite(price)){notify("Проверьте цену.");return}
- const button=$("publishButton");button.disabled=true;button.textContent="Публикуем…";
+ const button=$("publishButton");
+ button.disabled=true;
+ button.textContent="Публикуем…";
  try{
   const urls=await uploadPhotos(selectedFiles);
   const payload={
@@ -502,17 +535,32 @@ async function publishAd(){
   const {error}=await db.from("listings").insert(payload);
   if(error)throw error;
   ["adTitle","adDescription","adPrice","adCity","adPhotos"].forEach(id=>$(id).value="");
-  $("photoPreview").innerHTML="";selectedFiles=[];
+  $("photoPreview").innerHTML="";
+  selectedFiles=[];
   notify("Объявление опубликовано!");
-  await loadAds();showScreen("home");
- }catch(error){notify("Ошибка публикации: "+error.message)}
- finally{button.disabled=false;button.textContent="Опубликовать объявление"}
+  await loadAds();
+  showScreen("home");
+ }catch(error){
+  notify("Ошибка публикации: "+error.message);
+ }finally{
+  button.disabled=false;
+  button.textContent="Опубликовать объявление";
+ }
 }
 async function loadMyAds(){
- if(!currentUser){$("myAdsList").innerHTML='<div class="empty">Войдите в аккаунт, чтобы увидеть свои объявления.</div>';return}
+ if(!currentUser){
+  $("myAdsList").innerHTML='<div class="empty">Войдите в аккаунт, чтобы увидеть свои объявления.</div>';
+  return;
+ }
  const {data,error}=await db.from("listings").select("*").eq("seller_id",currentUser.id).order("created_at",{ascending:false});
- if(error){$("myAdsList").innerHTML='<div class="empty">Не удалось загрузить объявления: '+esc(error.message)+'</div>';return}
- if(!data.length){$("myAdsList").innerHTML='<div class="empty">У вас пока нет объявлений.</div>';return}
+ if(error){
+  $("myAdsList").innerHTML='<div class="empty">Не удалось загрузить объявления: '+esc(error.message)+'</div>';
+  return;
+ }
+ if(!data.length){
+  $("myAdsList").innerHTML='<div class="empty">У вас пока нет объявлений.</div>';
+  return;
+ }
  $("myAdsList").innerHTML=data.map(ad=>{
   const image=adImage(ad);
   return `<div class="list-row">${image?`<img src="${esc(image)}">`:`<div class="no-photo" style="width:76px;height:76px">⌂</div>`}
@@ -523,24 +571,40 @@ async function loadMyAds(){
 async function editAd(id){
  const ad=allAds.find(a=>String(a.id)===String(id))||(await db.from("listings").select("*").eq("id",id).single()).data;
  if(!ad)return;
- const title=prompt("Название объявления",ad.title);if(title===null)return;
- const price=prompt("Цена",ad.price);if(price===null)return;
- const description=prompt("Описание",ad.description||"");if(description===null)return;
+ const title=prompt("Название объявления",ad.title);
+ if(title===null)return;
+ const price=prompt("Цена",ad.price);
+ if(price===null)return;
+ const description=prompt("Описание",ad.description||"");
+ if(description===null)return;
  const {error}=await db.from("listings").update({title:title.trim(),price:Number(price),description}).eq("id",id).eq("seller_id",currentUser.id);
  if(error){notify("Не удалось изменить: "+error.message);return}
- notify("Объявление обновлено.");await loadAds();loadMyAds();
+ notify("Объявление обновлено.");
+ await loadAds();
+ loadMyAds();
 }
 async function deleteAd(id){
  if(!confirm("Удалить это объявление?"))return;
  const {error}=await db.from("listings").delete().eq("id",id).eq("seller_id",currentUser.id);
  if(error){notify("Не удалось удалить: "+error.message);return}
- notify("Объявление удалено.");await loadAds();loadMyAds();
+ notify("Объявление удалено.");
+ await loadAds();
+ loadMyAds();
 }
 async function init(){
  setupCategories();
  setupCardPhotoCounters();
- const {data}=await db.auth.getUser();currentUser=data?.user||null;
- await loadFavoriteIds();await updateProfile();await loadAds();
+ try{
+  const {data}=await db.auth.getUser();
+  currentUser=data?.user||null;
+  await loadFavoriteIds();
+  await updateProfile();
+  await loadAds();
+ }catch(error){
+  console.error("Ошибка запуска приложения:",error);
+  $("adsGrid").innerHTML='<div class="empty">Ошибка подключения. Обновите страницу и попробуйте снова.</div>';
+  $("accountButton").textContent="Войти";
+ }
 }
 let viewerTouchX=0;
 $("photoViewer").addEventListener("touchstart",e=>{viewerTouchX=e.changedTouches[0].clientX},{passive:true});
@@ -551,7 +615,13 @@ $("photoViewer").addEventListener("touchend",e=>{
 $("detailImage").addEventListener("touchstart",e=>{viewerTouchX=e.changedTouches[0].clientX},{passive:true});
 $("detailImage").addEventListener("touchend",e=>{
  const dx=e.changedTouches[0].clientX-viewerTouchX;
- if(Math.abs(dx)>45){const photos=adPhotos(currentAd);if(photos.length>1){currentPhotoIndex=(currentPhotoIndex+(dx<0?1:-1)+photos.length)%photos.length;setDetailPhoto(currentPhotoIndex);}}
+ if(Math.abs(dx)>45){
+  const photos=adPhotos(currentAd);
+  if(photos.length>1){
+   currentPhotoIndex=(currentPhotoIndex+(dx<0?1:-1)+photos.length)%photos.length;
+   setDetailPhoto(currentPhotoIndex);
+  }
+ }
 },{passive:true});
 db.auth.onAuthStateChange(async(event,session)=>{
  currentUser=session?.user||null;
