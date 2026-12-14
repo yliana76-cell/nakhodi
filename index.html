@@ -291,7 +291,7 @@ const CATEGORIES=["Все категории","Недвижимость","Тра
 let currentUser=null;
 let allAds=[];
 let selectedCategory="Все категории";
-let favoriteIds=new Set(JSON.parse(localStorage.getItem("nakhodi_favorites")||"[]"));
+let favoriteIds=new Set(JSON.parse(localStorage.getItem("nakhodi_favorites")||"[]").map(String));
 let currentAd=null;
 let currentPhotoIndex=0;
 let selectedFiles=[];
@@ -463,35 +463,96 @@ async function signOut(){
  if(error){notify(error.message);return}
  currentUser=null;
  await updateProfile();
+ favoriteIds=new Set(JSON.parse(localStorage.getItem("nakhodi_favorites")||"[]").map(String));
+ renderAds();
  notify("Вы вышли из аккаунта.");
  showScreen("profile");
 }
+
+/* ИЗБРАННОЕ: используем реальную таблицу "избранное" */
 async function loadFavoriteIds(){
  const local=JSON.parse(localStorage.getItem("nakhodi_favorites")||"[]");
- favoriteIds=new Set(local);
- if(!currentUser)return;
- const {data,error}=await db.from("favorites").select("listing_id").eq("user_id",currentUser.id);
- if(!error&&data){
-  favoriteIds=new Set(data.map(x=>String(x.listing_id)));
+ favoriteIds=new Set(local.map(String));
+
+ if(!currentUser){
+  renderAds();
+  return;
+ }
+
+ const {data,error}=await db
+  .from("избранное")
+  .select("listing_id")
+  .eq("user_id",currentUser.id);
+
+ if(error){
+  console.error("Ошибка загрузки избранного:",error);
+  notify("Не удалось загрузить избранное из аккаунта.");
+ }else{
+  favoriteIds=new Set((data||[]).map(x=>String(x.listing_id)));
   localStorage.setItem("nakhodi_favorites",JSON.stringify([...favoriteIds]));
  }
-}
-async function toggleFavorite(id){
- id=String(id);
- if(favoriteIds.has(id))favoriteIds.delete(id);
- else favoriteIds.add(id);
- localStorage.setItem("nakhodi_favorites",JSON.stringify([...favoriteIds]));
+
  renderAds();
- if(currentUser){
-  if(favoriteIds.has(id)){
-   const {error}=await db.from("favorites").upsert({user_id:currentUser.id,listing_id:id},{onConflict:"user_id,listing_id"});
-   if(error)notify("Не удалось сохранить избранное в аккаунте.");
-  }else{
-   await db.from("favorites").delete().eq("user_id",currentUser.id).eq("listing_id",id);
-  }
- }
  if($("favoritesScreen").classList.contains("active"))renderFavorites();
 }
+
+async function toggleFavorite(id){
+ id=String(id);
+ const wasLiked=favoriteIds.has(id);
+
+ if(wasLiked){
+  favoriteIds.delete(id);
+ }else{
+  favoriteIds.add(id);
+ }
+
+ localStorage.setItem("nakhodi_favorites",JSON.stringify([...favoriteIds]));
+ renderAds();
+
+ if(currentUser){
+  if(wasLiked){
+   const {error}=await db
+    .from("избранное")
+    .delete()
+    .eq("user_id",currentUser.id)
+    .eq("listing_id",id);
+
+   if(error){
+    favoriteIds.add(id);
+    localStorage.setItem("nakhodi_favorites",JSON.stringify([...favoriteIds]));
+    notify("Не удалось удалить из избранного: "+error.message);
+   }
+  }else{
+   const {error:deleteError}=await db
+    .from("избранное")
+    .delete()
+    .eq("user_id",currentUser.id)
+    .eq("listing_id",id);
+
+   if(deleteError){
+    favoriteIds.delete(id);
+    localStorage.setItem("nakhodi_favorites",JSON.stringify([...favoriteIds]));
+    notify("Не удалось обновить избранное: "+deleteError.message);
+    renderAds();
+    return;
+   }
+
+   const {error}=await db
+    .from("избранное")
+    .insert({user_id:currentUser.id,listing_id:id});
+
+   if(error){
+    favoriteIds.delete(id);
+    localStorage.setItem("nakhodi_favorites",JSON.stringify([...favoriteIds]));
+    notify("Не удалось сохранить избранное: "+error.message);
+   }
+  }
+ }
+
+ renderAds();
+ if($("favoritesScreen").classList.contains("active"))renderFavorites();
+}
+
 function renderFavorites(){
  const list=allAds.filter(a=>favoriteIds.has(String(a.id)));
  $("favoritesGrid").innerHTML=list.length?list.map(renderCard).join(""):'<div class="empty">Пока нет избранных объявлений.</div>';
@@ -630,7 +691,7 @@ async function loadMyAds(){
   $("myAdsList").innerHTML='<div class="empty">У вас пока нет объявлений.</div>';
   return;
  }
-  $("myAdsList").innerHTML=data.map(ad=>{
+ $("myAdsList").innerHTML=data.map(ad=>{
   const image=adImage(ad);
   return `<div class="list-row">${image?`<img src="${esc(image)}">`:`<div class="no-photo" style="width:76px;height:76px">⌂</div>`}
   <div class="list-row-info"><strong>${esc(ad.title)}</strong><div class="muted">${money(ad.price)} · ${esc(ad.status||"")}</div>
@@ -825,11 +886,17 @@ $("detailImage").addEventListener("touchend",e=>{
   }
  }
 },{passive:true});
-db.auth.onAuthStateChange(async(event,session)=>{
+
+/* Обработчик входа: не вызываем getUser внутри события авторизации */
+db.auth.onAuthStateChange((event,session)=>{
  currentUser=session?.user||null;
- await updateProfile();
- if(currentUser)await loadFavoriteIds();
+ $("accountButton").textContent=currentUser?"Кабинет":"Войти";
+ $("authBlock").style.display=currentUser?"none":"block";
+ $("loggedActions").style.display=currentUser?"block":"none";
+ $("profileInfo").textContent=currentUser?("Вы вошли: "+currentUser.email):"Вы не вошли в аккаунт.";
+ Promise.resolve().then(()=>loadFavoriteIds());
 });
+
 init();
 </script>
 </body>
