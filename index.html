@@ -4,120 +4,466 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#159b68">
-<title>Находи — маркетплейс вещей</title>\n<!-- Database tables: объявления, избранное, разговоры, сообщения -->
+<title>Находи — маркетплейс вещей</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--green:#159b68;--dark:#087c50;--bg:#f5f6f7;--text:#202522;--muted:#858d88;--line:#e9ecea}
+:root{
+ --green:#159b68;
+ --dark:#087c50;
+ --bg:#f5f7f6;
+ --text:#202522;
+ --muted:#858d88;
+ --line:#e7ece9;
+ --white:#fff;
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding-bottom:95px}
+body{
+ margin:0;
+ background:var(--bg);
+ color:var(--text);
+ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+ padding-bottom:90px;
+}
 button,input,textarea,select{font:inherit}
 button{cursor:pointer}
-header{background:#fff;position:sticky;top:0;z-index:20;border-bottom:1px solid var(--line)}
-.header-inner{max-width:1180px;margin:auto;padding:13px 18px;display:flex;align-items:center;gap:14px}
-.logo{font-size:25px;font-weight:900;letter-spacing:-1px;color:var(--green);white-space:nowrap}
-.header-city{margin-left:auto;color:#68716b;font-size:13px}
-.header-user{border:0;background:#f0f7f3;color:var(--dark);padding:10px 13px;border-radius:12px;font-weight:700;white-space:nowrap}
-main{max-width:1180px;margin:auto;padding:18px}
-.screen{display:none}.screen.active{display:block}
-.hero{background:linear-gradient(120deg,#087c50,#20b879);border-radius:24px;padding:24px;color:white;margin-bottom:20px}
-.hero h1{font-size:clamp(24px,5vw,36px);line-height:1.12;margin:0 0 9px}
+header{
+ position:sticky;
+ top:0;
+ z-index:20;
+ background:#fff;
+ border-bottom:1px solid var(--line);
+}
+.header-inner{
+ max-width:1100px;
+ margin:auto;
+ padding:13px 17px;
+ display:flex;
+ align-items:center;
+ gap:12px;
+}
+.logo{
+ color:var(--green);
+ font-size:26px;
+ font-weight:900;
+ letter-spacing:-1px;
+}
+.header-subtitle{
+ margin-left:auto;
+ color:var(--muted);
+ font-size:13px;
+}
+.header-button{
+ border:0;
+ border-radius:12px;
+ padding:10px 14px;
+ background:#eaf7f0;
+ color:var(--dark);
+ font-weight:700;
+}
+main{
+ max-width:1100px;
+ margin:auto;
+ padding:16px;
+}
+.screen{display:none}
+.screen.active{display:block}
+.hero{
+ background:linear-gradient(125deg,#087c50,#20b879);
+ color:white;
+ border-radius:22px;
+ padding:23px 19px;
+ margin-bottom:20px;
+}
+.hero h1{
+ font-size:clamp(25px,5vw,36px);
+ line-height:1.12;
+ margin:0 0 9px;
+}
 .hero p{margin:0 0 18px;color:#e5fff2}
-.search-wrap{display:flex;gap:8px;background:#fff;border-radius:15px;padding:6px}
-.search-wrap input{min-width:0;flex:1;border:0;outline:0;padding:12px;color:#222}
-.search-wrap button{border:0;background:var(--green);color:white;border-radius:11px;padding:0 18px;font-weight:700}
-.section-head{display:flex;align-items:center;justify-content:space-between;margin:23px 0 13px}
+.search{
+ display:flex;
+ gap:7px;
+ background:#fff;
+ border-radius:14px;
+ padding:6px;
+}
+.search input{
+ flex:1;
+ min-width:0;
+ border:0;
+ outline:0;
+ padding:11px;
+ color:#222;
+}
+.search button{
+ border:0;
+ border-radius:10px;
+ background:var(--green);
+ color:#fff;
+ padding:0 17px;
+ font-weight:700;
+}
+.section-head{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px;
+ margin:22px 0 13px;
+}
 .section-head h2{font-size:20px;margin:0}
 .muted{color:var(--muted);font-size:13px}
-.categories{display:flex;gap:9px;overflow-x:auto;padding:2px 0 9px;scrollbar-width:none}
+.categories{
+ display:flex;
+ gap:8px;
+ overflow-x:auto;
+ padding:3px 0 10px;
+ scrollbar-width:none;
+}
 .categories::-webkit-scrollbar{display:none}
-.cat{white-space:nowrap;border:1px solid var(--line);background:#fff;border-radius:30px;padding:10px 15px;color:#444;font-size:13px}
-.cat.active{background:#e4f6ed;color:var(--dark);border-color:#bde8d1;font-weight:700}
-.filters{display:flex;gap:9px;margin:12px 0;flex-wrap:wrap}
-.filters input,.filters select{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px;min-width:0;flex:1}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}
-.ad-card{background:#fff;border-radius:17px;overflow:hidden;border:1px solid #eef0ef;cursor:pointer;min-width:0}
-.ad-photo{height:190px;background:#edf0ee;position:relative;overflow:hidden}
-.ad-photo-track{height:100%;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
-.ad-photo-track::-webkit-scrollbar{display:none}
-.ad-photo-slide{width:100%;height:100%;flex:0 0 100%;scroll-snap-align:start;object-fit:cover;display:block}
-.no-photo{height:100%;width:100%;display:grid;place-items:center;color:#aab2ad;font-size:38px;flex:0 0 100%}
-.ad-photo-count{position:absolute;left:9px;bottom:9px;background:#202522b8;color:#fff;border-radius:20px;padding:4px 8px;font-size:11px;pointer-events:none}
-.ad-heart{position:absolute;right:10px;top:10px;z-index:2;border:0;border-radius:50%;width:36px;height:36px;background:#ffffffed;font-size:20px;color:#555}
-.ad-heart.on{color:#ed4b66}
-.ad-info{padding:12px}
-.ad-price{font-size:19px;font-weight:850;margin-bottom:5px}
-.ad-title{font-size:14px;line-height:1.35;min-height:37px;overflow:hidden}
-.ad-meta{font-size:12px;color:var(--muted);margin-top:9px;display:flex;justify-content:space-between;gap:5px}
-.empty{background:#fff;border-radius:18px;padding:35px 20px;text-align:center;color:var(--muted);grid-column:1/-1}
-.panel{background:#fff;border-radius:20px;padding:20px;margin:12px 0}
+.category{
+ flex-shrink:0;
+ border:1px solid var(--line);
+ border-radius:30px;
+ background:#fff;
+ color:#444;
+ padding:10px 14px;
+ font-size:13px;
+}
+.category.active{
+ background:#e4f6ed;
+ color:var(--dark);
+ border-color:#bde8d1;
+ font-weight:700;
+}
+.filters{
+ display:flex;
+ gap:9px;
+ margin:10px 0;
+}
+.filters input,.filters select{
+ flex:1;
+ min-width:0;
+ border:1px solid var(--line);
+ border-radius:11px;
+ background:#fff;
+ padding:11px;
+}
+.grid{
+ display:grid;
+ grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:14px;
+}
+.ad-card{
+ background:#fff;
+ border:1px solid var(--line);
+ border-radius:16px;
+ overflow:hidden;
+ cursor:pointer;
+ min-width:0;
+}
+.ad-photo{
+ height:190px;
+ position:relative;
+ overflow:hidden;
+ background:#edf0ee;
+}
+.ad-photo img{
+ width:100%;
+ height:100%;
+ object-fit:cover;
+ display:block;
+}
+.no-photo{
+ width:100%;
+ height:100%;
+ display:grid;
+ place-items:center;
+ color:#aab2ad;
+ font-size:38px;
+}
+.heart{
+ position:absolute;
+ right:9px;
+ top:9px;
+ z-index:2;
+ width:37px;
+ height:37px;
+ border:0;
+ border-radius:50%;
+ background:#ffffffed;
+ color:#555;
+ font-size:21px;
+}
+.heart.on{color:#e84c68}
+.ad-info{padding:11px}
+.ad-price{font-size:18px;font-weight:850;margin-bottom:5px}
+.ad-title{
+ font-size:14px;
+ line-height:1.35;
+ min-height:37px;
+ overflow-wrap:anywhere;
+}
+.ad-meta{
+ display:flex;
+ justify-content:space-between;
+ gap:5px;
+ color:var(--muted);
+ font-size:12px;
+ margin-top:9px;
+}
+.empty{
+ background:#fff;
+ border-radius:16px;
+ padding:30px 18px;
+ text-align:center;
+ color:var(--muted);
+ grid-column:1/-1;
+ line-height:1.5;
+}
+.panel{
+ background:#fff;
+ border-radius:18px;
+ padding:19px;
+ margin:12px 0;
+}
 .panel h2{margin:0 0 18px}
 .field{margin-bottom:14px}
-.field label{display:block;font-size:13px;font-weight:700;margin-bottom:7px}
-.field input,.field textarea,.field select{width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;outline:none;background:#fff}
-.field textarea{min-height:105px;resize:vertical}
-.primary{border:0;border-radius:13px;background:var(--green);color:#fff;padding:14px 20px;font-weight:800}
-.primary:disabled{opacity:.5}
-.secondary{border:1px solid var(--line);border-radius:12px;background:#fff;padding:11px 15px}
-.danger{color:#d33;border:1px solid #f0caca;background:#fff}
-.form-note{font-size:12px;color:var(--muted);line-height:1.5}
-.auth-actions{display:flex;gap:9px;flex-wrap:wrap}
-.auth-actions button{flex:1}
-.password-wrap{position:relative!important;display:block!important;width:100%!important}
-.password-wrap input{display:block!important;width:100%!important;padding-right:64px!important}
-.password-eye{display:flex!important;visibility:visible!important;opacity:1!important;position:absolute!important;z-index:5!important;right:8px!important;top:50%!important;transform:translateY(-50%)!important;width:44px!important;height:44px!important;align-items:center!important;justify-content:center!important;border:0!important;border-radius:10px!important;background:#eaf7f0!important;color:#087c50!important;padding:0!important;margin:0!important;box-shadow:none!important;-webkit-appearance:none!important;appearance:none!important;cursor:pointer!important}
-.password-eye svg{display:block!important;width:24px!important;height:24px!important;stroke:currentColor!important}
-.password-eye:focus{outline:2px solid #bde8d1!important}
-.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:30;background:#ffffffed;backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center}
-.nav-inner{width:100%;max-width:700px;display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
-.nav-btn{border:0;background:transparent;color:#858d88;padding:7px 2px 5px;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px}
-.nav-btn .ico{font-size:21px;line-height:24px}
-.nav-btn.active{color:var(--dark);background:#eaf7f0;font-weight:800}
-.overlay{display:none;position:fixed;inset:0;background:#0008;z-index:60;overflow:auto;padding:18px}
+.field label{
+ display:block;
+ font-size:13px;
+ font-weight:700;
+ margin-bottom:7px;
+}
+.field input,.field textarea,.field select{
+ width:100%;
+ border:1px solid var(--line);
+ border-radius:11px;
+ padding:13px;
+ background:#fff;
+ outline:none;
+}
+.field input:focus,.field textarea:focus,.field select:focus{
+ border-color:var(--green);
+}
+.field textarea{min-height:100px;resize:vertical}
+.primary{
+ border:0;
+ border-radius:12px;
+ background:var(--green);
+ color:#fff;
+ padding:13px 18px;
+ font-weight:800;
+}
+.primary:disabled{opacity:.55}
+.secondary{
+ border:1px solid var(--line);
+ border-radius:11px;
+ background:#fff;
+ padding:10px 13px;
+}
+.danger{color:#c33}
+.note{font-size:12px;color:var(--muted);line-height:1.5}
+.bottom-nav{
+ position:fixed;
+ bottom:0;
+ left:0;
+ right:0;
+ z-index:30;
+ background:#ffffffed;
+ backdrop-filter:blur(15px);
+ border-top:1px solid var(--line);
+ padding:7px 7px calc(7px + env(safe-area-inset-bottom));
+}
+.nav-inner{
+ max-width:650px;
+ margin:auto;
+ display:grid;
+ grid-template-columns:repeat(5,1fr);
+ gap:3px;
+}
+.nav-btn{
+ border:0;
+ background:transparent;
+ color:#858d88;
+ border-radius:11px;
+ padding:6px 2px;
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ gap:3px;
+ font-size:11px;
+}
+.nav-btn .ico{font-size:21px;line-height:23px}
+.nav-btn.active{
+ background:#eaf7f0;
+ color:var(--dark);
+ font-weight:800;
+}
+.toast{
+ display:none;
+ position:fixed;
+ z-index:100;
+ left:50%;
+ bottom:100px;
+ transform:translateX(-50%);
+ max-width:90%;
+ padding:12px 17px;
+ border-radius:12px;
+ background:#202522;
+ color:white;
+ text-align:center;
+ font-size:14px;
+}
+.toast.show{display:block}
+.overlay{
+ display:none;
+ position:fixed;
+ inset:0;
+ z-index:60;
+ overflow:auto;
+ padding:16px;
+ background:#0008;
+}
 .overlay.show{display:block}
-.modal{background:#fff;border-radius:20px;max-width:700px;margin:20px auto;padding:18px;position:relative}
-.close{position:absolute;right:13px;top:12px;border:0;background:#f0f2f1;border-radius:50%;width:36px;height:36px;font-size:20px}
-.detail-main{width:100%;height:min(58vh,430px);object-fit:contain;background:#f2f4f3;border-radius:14px;touch-action:pan-y;cursor:zoom-in}
-.thumb-row{display:flex;gap:8px;overflow:auto;margin:9px 0}
-.thumb{width:65px;height:60px;object-fit:cover;border-radius:9px;border:2px solid transparent;flex-shrink:0}
-.thumb.active{border-color:var(--green)}
-.photo-viewer{display:none;position:fixed;inset:0;background:#080a09f5;z-index:90;align-items:center;justify-content:center;padding:56px 12px 24px;touch-action:pan-y}
-.photo-viewer.show{display:flex}
-.photo-viewer img{max-width:100%;max-height:100%;object-fit:contain}
-.photo-viewer-close{position:absolute;top:calc(12px + env(safe-area-inset-top));right:14px;width:42px;height:42px;border:0;border-radius:50%;background:#ffffff24;color:#fff;font-size:28px}
-.photo-viewer-count{position:absolute;top:calc(22px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);color:#fff;font-size:14px}
-.photo-viewer-arrow{position:absolute;top:50%;transform:translateY(-50%);border:0;border-radius:50%;width:42px;height:42px;background:#ffffff24;color:#fff;font-size:24px}
-.photo-viewer-prev{left:12px}.photo-viewer-next{right:12px}
+.modal{
+ max-width:650px;
+ margin:18px auto;
+ padding:18px;
+ border-radius:18px;
+ background:#fff;
+ position:relative;
+}
+.close{
+ position:absolute;
+ right:12px;
+ top:12px;
+ z-index:2;
+ border:0;
+ border-radius:50%;
+ width:36px;
+ height:36px;
+ background:#f0f2f1;
+ font-size:22px;
+}
+.detail-image{
+ width:100%;
+ height:min(55vh,400px);
+ object-fit:contain;
+ background:#f1f3f2;
+ border-radius:12px;
+}
 .detail-price{font-size:26px;font-weight:900;margin:15px 0 7px}
 .detail-title{font-size:21px;font-weight:750}
-.detail-description{white-space:pre-wrap;line-height:1.55;color:#454d48}
-.toast{position:fixed;z-index:100;bottom:100px;left:50%;transform:translateX(-50%);background:#202522;color:white;padding:12px 18px;border-radius:12px;display:none;max-width:90%;text-align:center}
-.toast.show{display:block}
-.list-row{background:#fff;padding:12px;border-radius:15px;display:flex;gap:12px;margin-bottom:10px;align-items:center}
-.list-row img{width:76px;height:76px;object-fit:cover;border-radius:11px;background:#eee}
-.list-row-info{flex:1;min-width:0}
-.list-row-info strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.list-row-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.list-row-actions button{font-size:12px;padding:7px 9px}
-.edit-photo-item{position:relative;flex:0 0 90px;width:90px}
-.edit-photo-item img{width:90px;height:82px;object-fit:cover;border-radius:10px;background:#eee}
-.edit-photo-item button{position:absolute;right:4px;top:4px;border:0;border-radius:50%;width:25px;height:25px;background:#202522d9;color:#fff;font-size:17px;line-height:20px}
-.edit-photo-label{font-size:10px;color:var(--muted);margin-top:3px}
-.chat-layout{display:grid;grid-template-columns:minmax(230px,.8fr) minmax(0,1.5fr);gap:14px;align-items:start}.chat-list-panel h3{margin:0 0 12px}.conversation-item{width:100%;display:block;text-align:left;border:1px solid var(--line);background:#fff;border-radius:13px;padding:12px;margin:0 0 8px}.conversation-item.active{border-color:#9bd8b8;background:#f0faf4}.conversation-item strong,.conversation-item span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.conversation-item span{font-size:12px;color:var(--muted);margin-top:5px}.chat-thread-panel{min-height:420px;min-width:0}.chat-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line)}.chat-messages{height:340px;overflow:auto;display:flex;flex-direction:column;gap:9px;padding:14px 2px}.message-bubble{max-width:85%;padding:10px 12px;border-radius:14px;background:#f0f2f1;align-self:flex-start;overflow-wrap:anywhere;white-space:pre-wrap}.message-bubble.mine{align-self:flex-end;background:#e4f6ed}.message-time{font-size:10px;color:var(--muted);margin-top:5px;text-align:right}.chat-compose{display:flex;gap:8px;align-items:flex-end;border-top:1px solid var(--line);padding-top:12px}.chat-compose textarea{flex:1;min-width:0;resize:vertical;min-height:44px;max-height:120px;padding:11px;border:1px solid var(--line);border-radius:12px}.chat-compose button{white-space:nowrap}.chat-list-panel{min-width:0}
-@media(max-width:700px){.chat-layout{grid-template-columns:1fr}.chat-thread-panel{min-height:300px}.chat-messages{height:300px}}
-@media(max-width:900px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ad-photo{height:175px}}
+.detail-description{white-space:pre-wrap;line-height:1.55;margin-top:15px}
+.thumb-row{
+ display:flex;
+ gap:8px;
+ overflow:auto;
+ margin:10px 0;
+}
+.thumb{
+ width:65px;
+ height:60px;
+ flex-shrink:0;
+ object-fit:cover;
+ border-radius:8px;
+}
+.list-row{
+ display:flex;
+ align-items:center;
+ gap:12px;
+ padding:12px;
+ background:#fff;
+ border-radius:14px;
+ margin-bottom:10px;
+}
+.list-row img,.list-placeholder{
+ width:75px;
+ height:75px;
+ flex-shrink:0;
+ object-fit:cover;
+ border-radius:10px;
+ background:#edf0ee;
+}
+.list-placeholder{display:grid;place-items:center;color:#999;font-size:28px}
+.list-info{flex:1;min-width:0}
+.list-info strong{display:block;overflow-wrap:anywhere}
+.list-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.list-actions button{font-size:12px;padding:7px 9px}
+.chat-layout{
+ display:grid;
+ grid-template-columns:minmax(210px,.8fr) minmax(0,1.5fr);
+ gap:12px;
+ align-items:start;
+}
+.conversation{
+ width:100%;
+ display:block;
+ text-align:left;
+ border:1px solid var(--line);
+ background:#fff;
+ border-radius:12px;
+ padding:11px;
+ margin-bottom:8px;
+}
+.conversation.active{background:#eef9f2;border-color:#a6d9bb}
+.conversation strong,.conversation span{
+ display:block;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
+.conversation span{font-size:12px;color:var(--muted);margin-top:5px}
+.chat-messages{
+ height:320px;
+ overflow:auto;
+ display:flex;
+ flex-direction:column;
+ gap:9px;
+ padding:12px 2px;
+}
+.bubble{
+ max-width:85%;
+ align-self:flex-start;
+ padding:10px 12px;
+ border-radius:13px;
+ background:#f0f2f1;
+ overflow-wrap:anywhere;
+ white-space:pre-wrap;
+}
+.bubble.mine{align-self:flex-end;background:#e4f6ed}
+.bubble-time{font-size:10px;color:var(--muted);margin-top:5px;text-align:right}
+.chat-compose{
+ display:flex;
+ gap:8px;
+ border-top:1px solid var(--line);
+ padding-top:10px;
+}
+.chat-compose textarea{
+ flex:1;
+ min-width:0;
+ border:1px solid var(--line);
+ border-radius:10px;
+ padding:10px;
+ resize:vertical;
+}
+@media(max-width:850px){
+ .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .ad-photo{height:170px}
+}
 @media(max-width:620px){
- main{padding:13px}
- .header-inner{padding:11px 14px}
- .header-city{display:none}
- .header-user{margin-left:auto;padding:10px 12px}
- .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
- .ad-photo{height:clamp(135px,43vw,205px)}
- .ad-info{padding:10px}
+ main{padding:12px}
+ .header-inner{padding:11px 13px}
+ .header-subtitle{display:none}
+ .header-button{margin-left:auto}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .ad-photo{height:clamp(135px,43vw,200px)}
+ .ad-info{padding:9px}
  .ad-price{font-size:17px}
- .hero{padding:20px 16px;border-radius:19px}
- .hero p{font-size:13px}
- .search-wrap button{padding:0 12px}
- .panel{padding:16px}
+ .hero{padding:20px 15px}
+ .panel{padding:15px}
+ .chat-layout{grid-template-columns:1fr}
+ .chat-messages{height:280px}
 }
 </style>
 </head>
@@ -126,23 +472,26 @@ main{max-width:1180px;margin:auto;padding:18px}
 <header>
  <div class="header-inner">
   <div class="logo">Находи</div>
-  <div class="header-city" id="cityLabel">Вещи рядом с тобой</div>
-  <button class="header-user" id="accountButton" onclick="showScreen('profile')">Войти</button>
+  <div class="header-subtitle">Хорошие вещи находят хозяев</div>
+  <button class="header-button" id="accountButton" onclick="showScreen('profile')">Войти</button>
  </div>
 </header>
 
 <main>
+
 <section class="screen active" id="homeScreen">
  <div class="hero">
   <h1>Находи то, что ищешь</h1>
   <p>Покупай, продавай и находи хорошие вещи рядом.</p>
-  <div class="search-wrap">
+  <div class="search">
    <input id="searchInput" placeholder="Что хотите найти?" oninput="renderAds()">
    <button onclick="renderAds()">Найти</button>
   </div>
  </div>
+
  <div class="section-head"><h2>Категории</h2></div>
  <div class="categories" id="categories"></div>
+
  <div class="filters">
   <input id="cityFilter" placeholder="Город" oninput="renderAds()">
   <select id="sortFilter" onchange="renderAds()">
@@ -151,39 +500,80 @@ main{max-width:1180px;margin:auto;padding:18px}
    <option value="expensive">Сначала дороже</option>
   </select>
  </div>
+
  <div class="section-head">
-  <h2 id="adsHeading">Свежие объявления</h2>
+  <h2>Свежие объявления</h2>
   <span class="muted" id="adsCount"></span>
  </div>
- <div class="grid" id="adsGrid"><div class="empty">Загружаем объявления…</div></div>
+ <div class="grid" id="adsGrid">
+  <div class="empty">Загружаем объявления…</div>
+ </div>
 </section>
+
+<section class="screen" id="publishScreen">
+ <div class="panel">
+  <h2>Разместить объявление</h2>
+  <div class="field">
+   <label>Название товара</label>
+   <input id="adTitle" maxlength="100" placeholder="Например, куртка Zara">
+  </div>
+  <div class="field">
+   <label>Описание</label>
+   <textarea id="adDescription" maxlength="3000" placeholder="Расскажите о товаре"></textarea>
+  </div>
+  <div class="field">
+   <label>Цена, ₽</label>
+   <input id="adPrice" type="number" min="0" placeholder="0">
+  </div>
+  <div class="field">
+   <label>Категория</label>
+   <select id="adCategory"></select>
+  </div>
+  <div class="field">
+   <label>Город</label>
+   <input id="adCity" placeholder="Ваш город">
+  </div>
+  <div class="field">
+   <label>Фотографии — до 10 штук</label>
+   <input id="adPhotos" type="file" accept="image/*" multiple onchange="previewPhotos()">
+  </div>
+  <div class="thumb-row" id="photoPreview"></div>
+  <p class="note">Размер одной фотографии — до 8 МБ.</p>
+  <button class="primary" id="publishButton" onclick="publishAd()">Опубликовать объявление</button>
+ </div>
+</section>
+
+<section class="screen" id="favoritesScreen">
+ <div class="section-head"><h2>Избранное</h2></div>
+ <div class="grid" id="favoritesGrid">
+  <div class="empty">Здесь будут понравившиеся объявления.</div>
+ </div>
+</section>
+
 <section class="screen" id="myScreen">
  <div class="section-head"><h2>Мои объявления</h2></div>
- <div id="myAdsList"><div class="empty">Войдите, чтобы увидеть свои объявления.</div></div>
+ <div id="myAdsList"><div class="empty">Загружаем…</div></div>
 </section>
 
 <section class="screen" id="editScreen">
  <div class="panel">
   <h2>Редактировать объявление</h2>
-  <div class="field"><label>Название</label><input id="editTitle" maxlength="100" placeholder="Название товара"></div>
-  <div class="field"><label>Описание</label><textarea id="editDescription" maxlength="3000" placeholder="Расскажите о товаре"></textarea></div>
-  <div class="field"><label>Цена, ₽</label><input id="editPrice" type="number" min="0" placeholder="0"></div>
+  <div class="field"><label>Название</label><input id="editTitle" maxlength="100"></div>
+  <div class="field"><label>Описание</label><textarea id="editDescription" maxlength="3000"></textarea></div>
+  <div class="field"><label>Цена, ₽</label><input id="editPrice" type="number" min="0"></div>
   <div class="field"><label>Категория</label><select id="editCategory"></select></div>
-  <div class="field"><label>Город</label><input id="editCity" placeholder="Ваш город"></div>
+  <div class="field"><label>Город</label><input id="editCity"></div>
   <div class="field">
-   <label>Фотографии объявления</label>
-   <div id="editPhotoPreview" class="thumb-row"></div>
-   <p class="form-note">Нажмите на крестик, чтобы удалить фотографию.</p>
+   <label>Текущие фотографии</label>
+   <div class="thumb-row" id="editPhotoPreview"></div>
   </div>
   <div class="field">
    <label>Добавить фотографии</label>
    <input id="editPhotos" type="file" accept="image/*" multiple onchange="previewEditPhotos()">
-   <p class="form-note">Можно добавить фотографии. Всего в объявлении — не более 10. Размер одного файла — до 8 МБ.</p>
+   <p class="note">Всего в объявлении может быть до 10 фотографий.</p>
   </div>
-  <div style="display:flex;gap:9px;flex-wrap:wrap">
-   <button class="primary" id="saveEditButton" onclick="saveEditedAd()">Сохранить изменения</button>
-   <button class="secondary" onclick="cancelEdit()">Отмена</button>
-  </div>
+  <button class="primary" id="saveEditButton" onclick="saveEditedAd()">Сохранить изменения</button>
+  <button class="secondary" onclick="cancelEdit()">Отмена</button>
  </div>
 </section>
 
@@ -198,19 +588,14 @@ main{max-width:1180px;margin:auto;padding:18px}
    </div>
    <div class="field">
     <label>Пароль</label>
-    <div class="password-wrap">
-     <input id="authPassword" type="password" placeholder="Не менее 6 символов" autocomplete="current-password">
-     <button type="button" class="password-eye" id="passwordEye" onclick="togglePassword();return false;" aria-label="Показать пароль" title="Показать пароль">
-      <svg id="passwordEyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-     </button>
-    </div>
+    <input id="authPassword" type="password" placeholder="Не менее 6 символов" autocomplete="current-password">
    </div>
-   <div class="auth-actions">
+   <div style="display:flex;gap:9px;flex-wrap:wrap">
     <button class="primary" onclick="signIn()">Войти</button>
     <button class="secondary" onclick="signUp()">Регистрация</button>
    </div>
   </div>
-  <div id="loggedActions" style="display:none;margin-top:18px">
+  <div id="loggedActions" style="display:none;margin-top:17px">
    <button class="secondary" onclick="showScreen('my')">Мои объявления</button>
    <button class="secondary" onclick="signOut()">Выйти из аккаунта</button>
   </div>
@@ -218,19 +603,30 @@ main{max-width:1180px;margin:auto;padding:18px}
 </section>
 
 <section class="screen" id="messagesScreen">
- <div class="section-head"><h2>Сообщения</h2><button class="secondary" onclick="loadConversations()">Обновить</button></div>
+ <div class="section-head">
+  <h2>Сообщения</h2>
+  <button class="secondary" onclick="loadConversations()">Обновить</button>
+ </div>
  <div class="chat-layout">
-  <div class="panel chat-list-panel"><h3>Мои диалоги</h3><div id="conversationList"><div class="empty">Загружаем переписки…</div></div></div>
-  <div class="panel chat-thread-panel">
+  <div class="panel">
+   <h3>Мои диалоги</h3>
+   <div id="conversationList"><div class="empty">Загружаем переписки…</div></div>
+  </div>
+  <div class="panel">
    <div id="chatEmpty" class="empty">Выберите переписку или откройте объявление и нажмите «Написать продавцу».</div>
    <div id="chatActive" style="display:none">
-    <div class="chat-heading"><div><strong id="chatAdTitle">Переписка</strong><div class="muted" id="chatParticipant"></div></div><button class="secondary" onclick="loadMessages(activeConversationId)">Обновить</button></div>
-    <div id="chatMessages" class="chat-messages"></div>
-    <form class="chat-compose" onsubmit="sendMessage(event)"><textarea id="messageInput" maxlength="3000" rows="2" placeholder="Напишите сообщение…" required></textarea><button class="primary" id="sendMessageButton" type="submit">Отправить</button></form>
+    <strong id="chatAdTitle">Переписка</strong>
+    <div class="muted" id="chatParticipant"></div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <form class="chat-compose" onsubmit="sendMessage(event)">
+     <textarea id="messageInput" maxlength="3000" rows="2" placeholder="Напишите сообщение…" required></textarea>
+     <button class="primary" id="sendMessageButton" type="submit">Отправить</button>
+    </form>
    </div>
   </div>
  </div>
 </section>
+
 </main>
 
 <nav class="bottom-nav">
@@ -246,40 +642,49 @@ main{max-width:1180px;margin:auto;padding:18px}
 <div class="overlay" id="detailOverlay" onclick="if(event.target===this)closeDetail()">
  <div class="modal">
   <button class="close" onclick="closeDetail()">×</button>
-  <img id="detailImage" class="detail-main" alt="Фото товара" onclick="openPhotoViewer()">
+  <img id="detailImage" class="detail-image" alt="Фото товара">
   <div class="thumb-row" id="detailThumbs"></div>
   <div class="detail-price" id="detailPrice"></div>
   <div class="detail-title" id="detailTitle"></div>
   <p class="muted" id="detailMeta"></p>
   <div class="detail-description" id="detailDescription"></div>
-  <div style="display:flex;gap:9px;margin-top:20px;flex-wrap:wrap">
+  <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:18px">
    <button class="primary" onclick="contactSeller()">Написать продавцу</button>
    <button class="secondary" id="detailFavorite" onclick="toggleCurrentFavorite()">♡ В избранное</button>
   </div>
  </div>
 </div>
 
-<div class="photo-viewer" id="photoViewer" onclick="if(event.target===this)closePhotoViewer()">
- <button class="photo-viewer-close" onclick="closePhotoViewer()">×</button>
- <div class="photo-viewer-count" id="photoViewerCount"></div>
- <button class="photo-viewer-arrow photo-viewer-prev" onclick="stepViewerPhoto(-1);event.stopPropagation()">‹</button>
- <img id="photoViewerImage" alt="Фото товара">
- <button class="photo-viewer-arrow photo-viewer-next" onclick="stepViewerPhoto(1);event.stopPropagation()">›</button>
-</div>
 <div class="toast" id="toast"></div>
 
 <script>
+"use strict";
+
+/* ПОДКЛЮЧЕНИЕ К СУЩЕСТВУЮЩЕМУ SUPABASE */
 const SUPABASE_URL="https://tvjwsvhwuevigimqkylj.supabase.co";
 const SUPABASE_KEY="sb_publishable_Xfqvq6n7vMhflFFxWF4rGg_sOgVuGvi";
 const BUCKET="product-photos";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
-const CATEGORIES=["Все категории","Недвижимость","Транспорт","Электроника","Дом и сад","Одежда и обувь","Услуги","Работа","Животные","Другое"];
+const CATEGORIES=[
+ "Все категории",
+ "Недвижимость",
+ "Транспорт",
+ "Электроника",
+ "Дом и сад",
+ "Одежда и обувь",
+ "Услуги",
+ "Работа",
+ "Животные",
+ "Другое"
+];
 
 let currentUser=null;
 let allAds=[];
 let selectedCategory="Все категории";
-let favoriteIds=new Set(JSON.parse(localStorage.getItem("nakhodi_favorites")||"[]").map(String));
+let favoriteIds=new Set(
+ JSON.parse(localStorage.getItem("nakhodi_favorites")||"[]").map(String)
+);
 let currentAd=null;
 let currentPhotoIndex=0;
 let selectedFiles=[];
@@ -288,57 +693,32 @@ let editingExistingPhotos=[];
 let editSelectedFiles=[];
 let conversations=[];
 let activeConversationId=null;
+let toastTimer=null;
 
 function $(id){return document.getElementById(id)}
+
 function esc(value){
- return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
+ }[c]));
 }
+
 function notify(message){
  const el=$("toast");
  el.textContent=message;
  el.classList.add("show");
- clearTimeout(window.toastTimer);
- window.toastTimer=setTimeout(()=>el.classList.remove("show"),3000);
+ clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>el.classList.remove("show"),3500);
 }
 
-function togglePassword(){
- const input=$("authPassword");
- const eye=$("passwordEye");
- const icon=$("passwordEyeIcon");
- const showing=input.type==="password";
- input.type=showing?"text":"password";
- if(showing){
-  icon.innerHTML='<path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 002.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0112 5c6.4 0 10 7 10 7a16 16 0 01-3.1 3.9"/><path d="M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.2 0 2.3-.2 3.3-.6"/>';
- }else{
-  icon.innerHTML='<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>';
- }
- eye.setAttribute("aria-label",showing?"Скрыть пароль":"Показать пароль");
- eye.title=showing?"Скрыть пароль":"Показать пароль";
+function money(value){
+ return Number(value||0).toLocaleString("ru-RU")+" ₽";
 }
 
-function showScreen(name){
- document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
- const target=$(name+"Screen");
- if(target)target.classList.add("active");
- document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.screen===name));
- if(name==="favorites")renderFavorites();
- if(name==="my")loadMyAds();
- if(name==="messages")loadConversations();
- if(name==="profile")updateProfile();
- if(name==="home")loadAds();
- window.scrollTo({top:0,behavior:"smooth"});
-}
-function setupCategories(){
- $("categories").innerHTML=CATEGORIES.map(c=>`<button class="cat ${c===selectedCategory?"active":""}" onclick="chooseCategory('${esc(c)}')">${esc(c)}</button>`).join("");
- const options=CATEGORIES.filter(c=>c!=="Все категории").map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");
- $("adCategory").innerHTML=options;
- $("editCategory").innerHTML=options;
-}
-function chooseCategory(category){
- selectedCategory=category;
-  setupCategories();
- renderAds();
-}
 function normalizeAd(row){
  return {
   ...row,
@@ -352,148 +732,245 @@ function normalizeAd(row){
   image_urls:row.image_urls??row["ссылки_на_фото"]??[]
  };
 }
+
 function adPhotos(ad){
  let photos=[];
  if(Array.isArray(ad.image_urls))photos=ad.image_urls;
- else if(typeof ad.image_urls==="string"){try{photos=JSON.parse(ad.image_urls)}catch(e){}}
- if(!photos.length&&(ad.image_url||ad["ссылка_на_фото"]))photos=[ad.image_url||ad["ссылка_на_фото"]];
+ else if(typeof ad.image_urls==="string"){
+  try{photos=JSON.parse(ad.image_urls)}catch(e){}
+ }
+ if(!photos.length&&ad.image_url)photos=[ad.image_url];
+ if(!photos.length&&ad["ссылка_на_фото"])photos=[ad["ссылка_на_фото"]];
  return photos.filter(Boolean);
 }
-function adImage(ad){return adPhotos(ad)[0]||""}
-function money(value){return Number(value||0).toLocaleString("ru-RU")+" ₽"}
+
+function adImage(ad){
+ return adPhotos(ad)[0]||"";
+}
+
+function setupCategories(){
+ $("categories").innerHTML=CATEGORIES.map(c=>
+  `<button class="category ${c===selectedCategory?"active":""}" onclick="chooseCategory('${esc(c)}')">${esc(c)}</button>`
+ ).join("");
+
+ const options=CATEGORIES.filter(c=>c!=="Все категории").map(c=>
+  `<option value="${esc(c)}">${esc(c)}</option>`
+ ).join("");
+
+ $("adCategory").innerHTML=options;
+ $("editCategory").innerHTML=options;
+}
+
+function chooseCategory(category){
+ selectedCategory=category;
+ setupCategories();
+ renderAds();
+}
+
+function showScreen(name){
+ document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+ const target=$(name+"Screen");
+ if(target)target.classList.add("active");
+
+ document.querySelectorAll(".nav-btn").forEach(b=>
+  b.classList.toggle("active",b.dataset.screen===name)
+ );
+
+ if(name==="favorites")renderFavorites();
+ if(name==="my")loadMyAds();
+ if(name==="messages")loadConversations();
+ if(name==="profile")updateProfile();
+ if(name==="home")loadAds();
+
+ window.scrollTo({top:0,behavior:"smooth"});
+}
 
 function renderCard(ad){
  const id=String(ad.id);
  const liked=favoriteIds.has(id);
- const photos=adPhotos(ad);
- const gallery=photos.length
-  ?photos.map(url=>`<img class="ad-photo-slide" src="${esc(url)}" loading="lazy" alt="Фото товара">`).join("")
-  :`<div class="no-photo">⌂</div>`;
- return `<article class="ad-card" onclick="openDetail('${esc(id)}')">
+ const photo=adImage(ad);
+
+ return `
+ <article class="ad-card" onclick="openDetail('${esc(id)}')">
   <div class="ad-photo">
-   <div class="ad-photo-track" aria-label="Фотографии объявления">${gallery}</div>
-   ${photos.length>1?`<span class="ad-photo-count">1 / ${photos.length}</span>`:""}
-   <button class="ad-heart ${liked?"on":""}" onclick="event.stopPropagation();toggleFavorite('${esc(id)}')">${liked?"♥":"♡"}</button>
+   ${photo
+    ?`<img src="${esc(photo)}" loading="lazy" alt="Фото товара">`
+    :`<div class="no-photo">⌂</div>`}
+   <button class="heart ${liked?"on":""}" onclick="event.stopPropagation();toggleFavorite('${esc(id)}')">${liked?"♥":"♡"}</button>
   </div>
   <div class="ad-info">
    <div class="ad-price">${money(ad.price)}</div>
    <div class="ad-title">${esc(ad.title)}</div>
-   <div class="ad-meta"><span>${esc(ad.city||"Город не указан")}</span><span>${esc(ad.category||"")}</span></div>
+   <div class="ad-meta">
+    <span>${esc(ad.city||"Город не указан")}</span>
+    <span>${esc(ad.category||"")}</span>
+   </div>
   </div>
  </article>`;
 }
-function setupCardPhotoCounters(){
- const grid=$("adsGrid");
- if(grid.dataset.photoCounterReady==="1")return;
- grid.dataset.photoCounterReady="1";
- grid.addEventListener("scroll",event=>{
-  const track=event.target;
-  if(!track.classList?.contains("ad-photo-track"))return;
-  const counter=track.closest(".ad-photo")?.querySelector(".ad-photo-count");
-  if(!counter)return;
-  const total=track.children.length;
-  const current=Math.min(total,Math.max(1,Math.round(track.scrollLeft/track.clientWidth)+1));
-  counter.textContent=current+" / "+total;
- },true);
-}
+
 function renderAds(){
  let list=[...allAds];
+
  const query=$("searchInput").value.trim().toLowerCase();
  const city=$("cityFilter").value.trim().toLowerCase();
- if(query)list=list.filter(a=>(a.title+" "+(a.description||"")).toLowerCase().includes(query));
- if(city)list=list.filter(a=>(a.city||"").toLowerCase().includes(city));
- if(selectedCategory!=="Все категории")list=list.filter(a=>a.category===selectedCategory);
+
+ if(query){
+  list=list.filter(a=>
+   (a.title+" "+(a.description||"")).toLowerCase().includes(query)
+  );
+ }
+
+ if(city){
+  list=list.filter(a=>(a.city||"").toLowerCase().includes(city));
+ }
+
+ if(selectedCategory!=="Все категории"){
+  list=list.filter(a=>a.category===selectedCategory);
+ }
+
  const sort=$("sortFilter").value;
  if(sort==="cheap")list.sort((a,b)=>Number(a.price)-Number(b.price));
  if(sort==="expensive")list.sort((a,b)=>Number(b.price)-Number(a.price));
  if(sort==="new")list.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
+
  $("adsCount").textContent=list.length+" объявлений";
- $("adsGrid").innerHTML=list.length?list.map(renderCard).join(""):'<div class="empty">Ничего не найдено. Попробуйте изменить поиск.</div>';
+ $("adsGrid").innerHTML=list.length
+  ?list.map(renderCard).join("")
+  :'<div class="empty">Объявлений пока нет. Попробуйте изменить поиск.</div>';
 }
+
 async function loadAds(){
  $("adsGrid").innerHTML='<div class="empty">Загружаем объявления…</div>';
+
  try{
-  const {data,error}=await db.from("объявления").select("*").eq("статус","active").order("created_at",{ascending:false}).limit(100);
-  if(error){
-   const fallback=await db.from("объявления").select("*").order("created_at",{ascending:false}).limit(100);
-   if(fallback.error)throw fallback.error;
-   allAds=(fallback.data||[]).map(normalizeAd);
-  }else{
-   allAds=(data||[]).map(normalizeAd);
+  let result=await db.from("объявления")
+   .select("*")
+   .eq("статус","active")
+   .order("created_at",{ascending:false})
+   .limit(100);
+
+  if(result.error){
+   result=await db.from("объявления")
+    .select("*")
+    .order("created_at",{ascending:false})
+    .limit(100);
   }
+
+  if(result.error)throw result.error;
+
+  allAds=(result.data||[]).map(normalizeAd);
   renderAds();
+
+  if($("favoritesScreen").classList.contains("active"))renderFavorites();
  }catch(error){
-  console.error("Ошибка загрузки объявлений:",error);
-  $("adsGrid").innerHTML='<div class="empty">Не удалось загрузить объявления. Проверьте подключение к базе данных.</div>';
+  console.error("Загрузка объявлений:",error);
+  $("adsGrid").innerHTML=
+   '<div class="empty">Не удалось загрузить объявления: '+esc(error.message)+'</div>';
  }
 }
+
+/* РЕГИСТРАЦИЯ И ВХОД */
+
 async function updateProfile(){
- try{
-  const {data}=await db.auth.getUser();
-  currentUser=data?.user||null;
-  $("accountButton").textContent=currentUser?"Кабинет":"Войти";
-  $("authBlock").style.display=currentUser?"none":"block";
-  $("loggedActions").style.display=currentUser?"block":"none";
-  $("profileInfo").textContent=currentUser?("Вы вошли: "+currentUser.email):"Вы не вошли в аккаунт.";
- }catch(error){
-  console.error("Ошибка профиля:",error);
-  $("accountButton").textContent="Войти";
-  $("authBlock").style.display="block";
-  $("loggedActions").style.display="none";
- }
+ const {data,error}=await db.auth.getUser();
+ if(error)console.error(error);
+
+ currentUser=data?.user||null;
+
+ $("accountButton").textContent=currentUser?"Кабинет":"Войти";
+ $("authBlock").style.display=currentUser?"none":"block";
+ $("loggedActions").style.display=currentUser?"block":"none";
+ $("profileInfo").textContent=currentUser
+  ?"Вы вошли: "+currentUser.email
+  :"Вы не вошли в аккаунт.";
 }
+
 async function signUp(){
  const email=$("authEmail").value.trim();
  const password=$("authPassword").value;
- if(!email||password.length<6){notify("Введите почту и пароль не короче 6 символов.");return}
- const {error}=await db.auth.signUp({email,password});
- if(error){notify(error.message);return}
- notify("Регистрация отправлена. Проверьте почту для подтверждения.");
+
+ if(!email||password.length<6){
+  notify("Введите почту и пароль не короче 6 символов.");
+  return;
+ }
+
+ const {data,error}=await db.auth.signUp({email,password});
+
+ if(error){
+  notify("Ошибка регистрации: "+error.message);
+  return;
+ }
+
+ if(data.session){
+  currentUser=data.user;
+  await updateProfile();
+  await loadFavoriteIds();
+  notify("Регистрация прошла успешно!");
+  showScreen("home");
+ }else{
+  notify("Проверьте почту и подтвердите регистрацию.");
+ }
 }
+
 async function signIn(){
  const email=$("authEmail").value.trim();
  const password=$("authPassword").value;
- if(!email||!password){notify("Введите почту и пароль.");return}
+
+ if(!email||!password){
+  notify("Введите почту и пароль.");
+  return;
+ }
+
  const {data,error}=await db.auth.signInWithPassword({email,password});
- if(error){notify(error.message);return}
+
+ if(error){
+  notify("Не удалось войти: "+error.message);
+  return;
+ }
+
  currentUser=data.user;
  await updateProfile();
  await loadFavoriteIds();
+ await loadAds();
+
  notify("Вы вошли в аккаунт.");
  showScreen("home");
 }
+
 async function signOut(){
  const {error}=await db.auth.signOut();
- if(error){notify(error.message);return}
+
+ if(error){
+  notify(error.message);
+  return;
+ }
+
  currentUser=null;
+ activeConversationId=null;
  await updateProfile();
- favoriteIds=new Set(JSON.parse(localStorage.getItem("nakhodi_favorites")||"[]").map(String));
- renderAds();
+ await loadFavoriteIds();
  notify("Вы вышли из аккаунта.");
  showScreen("profile");
 }
 
-/* ИЗБРАННОЕ: используем реальную таблицу "избранное" */
+/* ИЗБРАННОЕ */
+
 async function loadFavoriteIds(){
  const local=JSON.parse(localStorage.getItem("nakhodi_favorites")||"[]");
  favoriteIds=new Set(local.map(String));
 
- if(!currentUser){
-  renderAds();
-  return;
- }
+ if(currentUser){
+  const {data,error}=await db.from("избранное")
+   .select("listing_id")
+   .eq("user_id",currentUser.id);
 
- const {data,error}=await db
-  .from("избранное")
-  .select("listing_id")
-  .eq("user_id",currentUser.id);
-
- if(error){
-  console.error("Ошибка загрузки избранного:",error);
-  notify("Не удалось загрузить избранное из аккаунта.");
- }else{
-  favoriteIds=new Set((data||[]).map(x=>String(x.listing_id)));
-  localStorage.setItem("nakhodi_favorites",JSON.stringify([...favoriteIds]));
+  if(!error){
+   favoriteIds=new Set((data||[]).map(x=>String(x.listing_id)));
+   localStorage.setItem("nakhodi_favorites",JSON.stringify([...favoriteIds]));
+  }else{
+   console.error("Избранное:",error);
+  }
  }
 
  renderAds();
@@ -504,220 +981,123 @@ async function toggleFavorite(id){
  id=String(id);
  const wasLiked=favoriteIds.has(id);
 
- if(wasLiked){
-  favoriteIds.delete(id);
- }else{
-  favoriteIds.add(id);
- }
+ if(wasLiked)favoriteIds.delete(id);
+ else favoriteIds.add(id);
 
  localStorage.setItem("nakhodi_favorites",JSON.stringify([...favoriteIds]));
  renderAds();
+ renderFavorites();
 
- if(currentUser){
-  if(wasLiked){
-   const {error}=await db
-       .from("избранное")
-    .delete()
-    .eq("user_id",currentUser.id)
-    .eq("listing_id",id);
-
-   if(error){
-    favoriteIds.add(id);
-    localStorage.setItem("nakhodi_favorites",JSON.stringify([...favoriteIds]));
-    notify("Не удалось удалить из избранного: "+error.message);
-   }
-  }else{
-   const {error:deleteError}=await db
-    .from("избранное")
-    .delete()
-    .eq("user_id",currentUser.id)
-    .eq("listing_id",id);
-
-   if(deleteError){
-    favoriteIds.delete(id);
-    localStorage.setItem("nakhodi_favorites",JSON.stringify([...favoriteIds]));
-    notify("Не удалось обновить избранное: "+deleteError.message);
-    renderAds();
-    return;
-   }
-
-   const {error}=await db
-    .from("избранное")
-    .insert({user_id:currentUser.id,listing_id:id});
-
-   if(error){
-    favoriteIds.delete(id);
-    localStorage.setItem("nakhodi_favorites",JSON.stringify([...favoriteIds]));
-    notify("Не удалось сохранить избранное: "+error.message);
-   }
-  }
+ if(!currentUser){
+  notify(wasLiked?"Удалено из избранного":"Добавлено в избранное");
+  return;
  }
 
- renderAds();
- if($("favoritesScreen").classList.contains("active"))renderFavorites();
+ try{
+  if(wasLiked){
+   const {error}=await db.from("избранное")
+    .delete()
+    .eq("user_id",currentUser.id)
+    .eq("listing_id",id);
+
+   if(error)throw error;
+  }else{
+   const {error}=await db.from("избранное")
+    .insert({user_id:currentUser.id,listing_id:id});
+
+   if(error)throw error;
+  }
+ }catch(error){
+  if(wasLiked)favoriteIds.add(id);
+  else favoriteIds.delete(id);
+
+  localStorage.setItem("nakhodi_favorites",JSON.stringify([...favoriteIds]));
+  renderAds();
+  renderFavorites();
+  notify("Не удалось сохранить избранное: "+error.message);
+ }
 }
 
 function renderFavorites(){
  const list=allAds.filter(a=>favoriteIds.has(String(a.id)));
- $("favoritesGrid").innerHTML=list.length?list.map(renderCard).join(""):'<div class="empty">Пока нет избранных объявлений.</div>';
+
+ $("favoritesGrid").innerHTML=list.length
+  ?list.map(renderCard).join("")
+  :'<div class="empty">Пока нет избранных объявлений.</div>';
 }
-function toggleCurrentFavorite(){
- if(!currentAd)return;
- toggleFavorite(String(currentAd.id));
- $("detailFavorite").textContent=favoriteIds.has(String(currentAd.id))?"♥ В избранном":"♡ В избранное";
-}
+
+/* КАРТОЧКА ОБЪЯВЛЕНИЯ */
+
 function openDetail(id){
  currentAd=allAds.find(a=>String(a.id)===String(id));
  if(!currentAd)return;
+
  currentPhotoIndex=0;
  const photos=adPhotos(currentAd);
- $("detailImage").src=photos[0]||"";
+
  $("detailImage").style.display=photos.length?"block":"none";
- $("detailThumbs").innerHTML=photos.map((p,i)=>`<img class="thumb ${i===0?"active":""}" src="${esc(p)}" onclick="setDetailPhoto(${i});openPhotoViewer()">`).join("");
+ $("detailImage").src=photos[0]||"";
+
+ $("detailThumbs").innerHTML=photos.map((p,i)=>
+  `<img class="thumb" src="${esc(p)}" onclick="setDetailPhoto(${i})">`
+ ).join("");
+
  $("detailPrice").textContent=money(currentAd.price);
  $("detailTitle").textContent=currentAd.title||"";
  $("detailMeta").textContent=[currentAd.city,currentAd.category].filter(Boolean).join(" · ");
  $("detailDescription").textContent=currentAd.description||"Описание не добавлено.";
- $("detailFavorite").textContent=favoriteIds.has(String(currentAd.id))?"♥ В избранном":"♡ В избранное";
+
+ $("detailFavorite").textContent=favoriteIds.has(String(currentAd.id))
+  ?"♥ В избранном"
+  :"♡ В избранное";
+
  $("detailOverlay").classList.add("show");
 }
+
 function setDetailPhoto(index){
  const photos=adPhotos(currentAd);
  if(!photos[index])return;
+
  currentPhotoIndex=index;
  $("detailImage").src=photos[index];
- document.querySelectorAll("#detailThumbs .thumb").forEach((el,i)=>el.classList.toggle("active",i===index));
-}
-function openPhotoViewer(){
- const photos=adPhotos(currentAd);
- if(!photos.length)return;
- updatePhotoViewer();
- $("photoViewer").classList.add("show");
-}
-function updatePhotoViewer(){
- const photos=adPhotos(currentAd);
- if(!photos.length)return;
- $("photoViewerImage").src=photos[currentPhotoIndex];
- $("photoViewerCount").textContent=(currentPhotoIndex+1)+" / "+photos.length;
- document.querySelectorAll(".photo-viewer-arrow").forEach(el=>el.style.display=photos.length>1?"block":"none");
-}
-function stepViewerPhoto(direction){
- const photos=adPhotos(currentAd);
- if(photos.length<2)return;
- currentPhotoIndex=(currentPhotoIndex+direction+photos.length)%photos.length;
- setDetailPhoto(currentPhotoIndex);
- updatePhotoViewer();
-}
-function closePhotoViewer(){$("photoViewer").classList.remove("show")}
-function closeDetail(){$("detailOverlay").classList.remove("show");closePhotoViewer()}
-
-async function contactSeller(){
- if(!currentUser){closeDetail();showScreen("profile");notify("Войдите в аккаунт, чтобы связаться с продавцом.");return}
- if(!currentAd){notify("Не удалось определить объявление.");return}
- if(String(currentAd.seller_id)===String(currentUser.id)){notify("Это ваше объявление.");return}
- try{
-  const {data:existing,error:findError}=await db.from("разговоры").select("*").eq("listing_id",currentAd.id).eq("buyer_id",currentUser.id).eq("seller_id",currentAd.seller_id).maybeSingle();
-  if(findError)throw findError;
-  let conversation=existing;
-  if(!conversation){
-   const {data,error}=await db.from("разговоры").insert({listing_id:currentAd.id,buyer_id:currentUser.id,seller_id:currentAd.seller_id}).select("*").single();
-   if(error)throw error;
-   conversation=data;
-  }
-  closeDetail();
-  showScreen("messages");
-  await loadConversations();
-  await openConversation(String(conversation.id));
- }catch(error){
-  console.error("Ошибка открытия переписки:",error);
-  notify("Не удалось открыть переписку: "+(error.message||"проверьте доступ к таблицам"));
- }
 }
 
-async function loadConversations(){
- const listEl=$("conversationList");
- if(!currentUser){
-  listEl.innerHTML='<div class="empty">Войдите в аккаунт, чтобы увидеть переписки.</div>';
-  $("chatActive").style.display="none";
-  $("chatEmpty").style.display="block";
+function closeDetail(){
+ $("detailOverlay").classList.remove("show");
+}
+
+function toggleCurrentFavorite(){
+ if(!currentAd)return;
+ toggleFavorite(String(currentAd.id));
+ $("detailFavorite").textContent=favoriteIds.has(String(currentAd.id))
+  ?"♥ В избранном"
+  :"♡ В избранное";
+}
+
+/* ФОТОГРАФИИ */
+
+function previewPhotos(){
+ const files=[...$("adPhotos").files];
+
+ if(files.length>10){
+  notify("Можно добавить не более 10 фотографий.");
+  $("adPhotos").value="";
+  selectedFiles=[];
   return;
  }
- listEl.innerHTML='<div class="empty">Загружаем переписки…</div>';
- try{
-  const {data,error}=await db.from("разговоры").select("*").or("buyer_id.eq."+currentUser.id+",seller_id.eq."+currentUser.id).order("created_at",{ascending:false});
-  if(error)throw error;
-  conversations=data||[];
-  if(!conversations.length){
-   listEl.innerHTML='<div class="empty">Пока нет переписок.</div>';
+
+ for(const file of files){
+  if(file.size>8*1024*1024){
+   notify("Файл "+file.name+" больше 8 МБ.");
+   $("adPhotos").value="";
+   selectedFiles=[];
    return;
   }
-  const listingIds=[...new Set(conversations.map(c=>c.listing_id).filter(v=>v!==null&&v!==undefined))];
-  let listingMap={};
-  if(listingIds.length){
-   const {data:listings,error:listError}=await db.from("объявления").select("id,заголовок").in("id",listingIds);
-   if(!listError)(listings||[]).forEach(a=>listingMap[String(a.id)]=a["заголовок"]);
-  }
-  const ids=conversations.map(c=>c.id);
-  let latestMap={};
-  const {data:recent,error:recentError}=await db.from("сообщения").select("conversation_id,тело,created_at").in("conversation_id",ids).order("created_at",{ascending:false});
-  if(!recentError)(recent||[]).forEach(m=>{if(!latestMap[String(m.conversation_id)])latestMap[String(m.conversation_id)]=m});
-  listEl.innerHTML=conversations.map(c=>{
-   const id=String(c.id);
-   const title=listingMap[String(c.listing_id)]||"Объявление";
-   const other=String(c.buyer_id)===String(currentUser.id)?"Продавец":"Покупатель";
-   const last=latestMap[id]?.["тело"]||"Переписка создана — напишите первое сообщение";
-   return `<button class="conversation-item ${id===String(activeConversationId)?"active":""}" onclick="openConversation('${esc(id)}')"><strong>${esc(title)}</strong><span>${other} · ${esc(last)}</span></button>`;
-  }).join("");
- }catch(error){
-  console.error("Ошибка загрузки переписок:",error);
-  listEl.innerHTML='<div class="empty">Не удалось загрузить переписки: '+esc(error.message||"ошибка")+'</div>';
  }
-}
 
-async function openConversation(id){
- const conversation=conversations.find(c=>String(c.id)===String(id));
- if(!conversation){await loadConversations();return}
- activeConversationId=String(id);
- const title=allAds.find(a=>String(a.id)===String(conversation.listing_id))?.title||"Переписка по объявлению";
- const isBuyer=String(conversation.buyer_id)===String(currentUser?.id);
- $("chatAdTitle").textContent=title;
- $("chatParticipant").textContent=isBuyer?"Вы покупатель · собеседник продавец":"Вы продавец · собеседник покупатель";
- $("chatEmpty").style.display="none";
- $("chatActive").style.display="block";
- await loadMessages(id);
- document.querySelectorAll(".conversation-item").forEach(el=>el.classList.toggle("active",el.getAttribute("onclick")?.includes("'"+id+"'")));
-}
-
-async function loadMessages(id){
- if(!currentUser||!id)return;
- const box=$("chatMessages");
- box.innerHTML='<div class="empty">Загружаем сообщения…</div>';
- try{
-  const {data,error}=await db.from("сообщения").select("*").eq("conversation_id",id).order("created_at",{ascending:true});
-  if(error)throw error;
-  if(!data?.length){
-   box.innerHTML='<div class="empty">Сообщений пока нет. Напишите первым!</div>';
-   return;
-  }
-  box.innerHTML=data.map(m=>{
-   const mine=String(m.sender_id)===String(currentUser.id);
-   const time=m.created_at?new Date(m.created_at).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
-   return `<div class="message-bubble ${mine?"mine":""}">${esc(m["тело"])}<div class="message-time">${mine?"Вы · ":""}${esc(time)}</div></div>`;
-  }).join("");
-  box.scrollTop=box.scrollHeight;
- }catch(error){
-  console.error("Ошибка загрузки сообщений:",error);
-  box.innerHTML='<div class="empty">Не удалось загрузить сообщения: '+esc(error.message||"ошибка")+'</div>';
- }
-}
- function previewPhotos(){
- const files=[...$("adPhotos").files];
- if(files.length>10){notify("Можно добавить не более 10 фотографий.");$("adPhotos").value="";selectedFiles=[];return}
- for(const f of files){
-  if(f.size>8*1024*1024){notify("Файл "+f.name+" больше 8 МБ.");$("adPhotos").value="";selectedFiles=[];return}
- }
  selectedFiles=files;
  $("photoPreview").innerHTML="";
+
  files.forEach(file=>{
   const img=document.createElement("img");
   img.className="thumb";
@@ -725,315 +1105,233 @@ async function loadMessages(id){
   $("photoPreview").appendChild(img);
  });
 }
+
 async function uploadPhotos(files){
  const urls=[];
+
  for(const file of files){
   const ext=(file.name.split(".").pop()||"jpg").replace(/[^a-z0-9]/gi,"");
   const path=currentUser.id+"/"+Date.now()+"_"+Math.random().toString(36).slice(2)+"."+ext;
-  const {error}=await db.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type||"image/jpeg"});
+
+  const {error}=await db.storage.from(BUCKET).upload(path,file,{
+   upsert:false,
+   contentType:file.type||"image/jpeg"
+  });
+
   if(error)throw error;
+
   const {data}=db.storage.from(BUCKET).getPublicUrl(path);
   urls.push(data.publicUrl);
  }
+
  return urls;
 }
+
+/* ПУБЛИКАЦИЯ ОБЪЯВЛЕНИЯ */
+
 async function publishAd(){
- if(!currentUser){notify("Сначала войдите в аккаунт.");showScreen("profile");return}
+ if(!currentUser){
+  notify("Сначала войдите в аккаунт.");
+  showScreen("profile");
+  return;
+ }
+
  const title=$("adTitle").value.trim();
  const description=$("adDescription").value.trim();
- const price=Number($("adPrice").value);
+ const priceValue=$("adPrice").value;
+ const price=Number(priceValue);
  const category=$("adCategory").value;
  const city=$("adCity").value.trim();
- if(!title||!description||!city||$("adPrice").value===""){notify("Заполните название, описание, цену и город.");return}
- if(price<0||!Number.isFinite(price)){notify("Проверьте цену.");return}
+
+ if(!title||!description||!city||priceValue===""){
+  notify("Заполните название, описание, цену и город.");
+  return;
+ }
+
+ if(!Number.isFinite(price)||price<0){
+  notify("Проверьте цену.");
+  return;
+ }
+
  const button=$("publishButton");
  button.disabled=true;
  button.textContent="Публикуем…";
+
  try{
   const urls=await uploadPhotos(selectedFiles);
+
   const payload={
-   seller_id:currentUser.id,"заголовок":title,"описание":description,"цена":price,"категория":category,"город":city,
-   image_url:urls[0]||null,image_urls:urls,"статус":"active"
+   seller_id:currentUser.id,
+   "заголовок":title,
+   "описание":description,
+   "цена":price,
+   "категория":category,
+   "город":city,
+   image_url:urls[0]||null,
+   image_urls:urls,
+   "статус":"active"
   };
+
   const {error}=await db.from("объявления").insert(payload);
   if(error)throw error;
-  ["adTitle","adDescription","adPrice","adCity","adPhotos"].forEach(id=>$(id).value="");
+
+  $("adTitle").value="";
+  $("adDescription").value="";
+  $("adPrice").value="";
+  $("adCity").value="";
+  $("adPhotos").value="";
   $("photoPreview").innerHTML="";
   selectedFiles=[];
+
   notify("Объявление опубликовано!");
+
   await loadAds();
   showScreen("home");
  }catch(error){
-  notify("Ошибка публикации: "+error.message);
+  console.error("Публикация:",error);
+  notify("Не удалось опубликовать: "+error.message);
  }finally{
   button.disabled=false;
   button.textContent="Опубликовать объявление";
  }
 }
 
+/* МОИ ОБЪЯВЛЕНИЯ */
+
 async function loadMyAds(){
  if(!currentUser){
   $("myAdsList").innerHTML='<div class="empty">Войдите в аккаунт, чтобы увидеть свои объявления.</div>';
   return;
  }
- const {data,error}=await db.from("объявления").select("*").eq("seller_id",currentUser.id).order("created_at",{ascending:false});
+
+ $("myAdsList").innerHTML='<div class="empty">Загружаем ваши объявления…</div>';
+
+ const {data,error}=await db.from("объявления")
+  .select("*")
+  .eq("seller_id",currentUser.id)
+  .order("created_at",{ascending:false});
+
  if(error){
-  $("myAdsList").innerHTML='<div class="empty">Не удалось загрузить объявления: '+esc(error.message)+'</div>';
+  $("myAdsList").innerHTML='<div class="empty">Ошибка загрузки: '+esc(error.message)+'</div>';
   return;
  }
- if(!data.length){
+
+ if(!data?.length){
   $("myAdsList").innerHTML='<div class="empty">У вас пока нет объявлений.</div>';
   return;
  }
+
  $("myAdsList").innerHTML=data.map(normalizeAd).map(ad=>{
   const image=adImage(ad);
-  return `<div class="list-row">${image?`<img src="${esc(image)}">`:`<div class="no-photo" style="width:76px;height:76px">⌂</div>`}
-  <div class="list-row-info"><strong>${esc(ad.title)}</strong><div class="muted">${money(ad.price)} · ${esc(ad.status||"")}</div>
-  <div class="list-row-actions"><button class="secondary" onclick="editAd('${esc(ad.id)}')">Редактировать</button><button class="secondary danger" onclick="deleteAd('${esc(ad.id)}')">Удалить</button></div></div></div>`;
+
+  return `
+  <div class="list-row">
+   ${image
+    ?`<img src="${esc(image)}" alt="">`
+    :`<div class="list-placeholder">⌂</div>`}
+   <div class="list-info">
+    <strong>${esc(ad.title)}</strong>
+    <div class="muted">${money(ad.price)}</div>
+    <div class="list-actions">
+     <button class="secondary" onclick="editAd('${esc(ad.id)}')">Изменить</button>
+     <button class="secondary danger" onclick="deleteAd('${esc(ad.id)}')">Удалить</button>
+    </div>
+   </div>
+  </div>`;
  }).join("");
 }
 
-/* Открытие отдельной формы редактирования */
+/* РЕДАКТИРОВАНИЕ */
+
 async function editAd(id){
- if(!currentUser){notify("Сначала войдите в аккаунт.");showScreen("profile");return}
- let {data:ad,error}=await db.from("объявления").select("*").eq("id",id).eq("seller_id",currentUser.id).single();
- if(error||!ad){notify("Не удалось открыть объявление для редактирования.");return}
- ad=normalizeAd(ad);
+ if(!currentUser){
+  notify("Сначала войдите в аккаунт.");
+  showScreen("profile");
+  return;
+ }
+
+ const {data,error}=await db.from("объявления")
+  .select("*")
+  .eq("id",id)
+  .eq("seller_id",currentUser.id)
+  .single();
+
+ if(error||!data){
+  notify("Не удалось открыть объявление: "+(error?.message||"не найдено"));
+  return;
+ }
+
+ const ad=normalizeAd(data);
+
  editingAdId=String(ad.id);
  editingExistingPhotos=adPhotos(ad).slice();
  editSelectedFiles=[];
+
  $("editTitle").value=ad.title||"";
  $("editDescription").value=ad.description||"";
  $("editPrice").value=ad.price??"";
  $("editCategory").value=ad.category||CATEGORIES[1];
  $("editCity").value=ad.city||"";
  $("editPhotos").value="";
+
  renderEditPhotos();
  showScreen("edit");
 }
 
 function renderEditPhotos(){
- const container=$("editPhotoPreview");
- container.innerHTML="";
+ const box=$("editPhotoPreview");
+ box.innerHTML="";
+
  editingExistingPhotos.forEach((url,index)=>{
-  const item=document.createElement("div");
-  item.className="edit-photo-item";
+  const wrap=document.createElement("div");
+  wrap.style.position="relative";
+
   const img=document.createElement("img");
+  img.className="thumb";
   img.src=url;
-  img.alt="Фотография объявления";
+
   const remove=document.createElement("button");
-  remove.type="button";
   remove.textContent="×";
-  remove.title="Удалить фотографию";
-  remove.onclick=()=>removeExistingEditPhoto(index);
-  const label=document.createElement("div");
-  label.className="edit-photo-label";
-  label.textContent="Текущая фотография";
-  item.append(img,remove,label);
-  container.appendChild(item);
+  remove.className="secondary";
+  remove.style.padding="3px 8px";
+  remove.onclick=()=>{
+   editingExistingPhotos.splice(index,1);
+   renderEditPhotos();
+  };
+
+  wrap.append(img,remove);
+  box.appendChild(wrap);
  });
+
  editSelectedFiles.forEach((file,index)=>{
-  const item=document.createElement("div");
-  item.className="edit-photo-item";
-  const img=document.createElement("img");
-  img.src=URL.createObjectURL(file);
-  img.alt="Новая фотография";
-  const remove=document.createElement("button");
-  remove.type="button";
-  remove.textContent="×";
-  remove.title="Убрать новую фотографию";
-  remove.onclick=()=>removeNewEditPhoto(index);
-  const label=document.createElement("div");
-  label.className="edit-photo-label";
-  label.textContent="Новая фотография";
-  item.append(img,remove,label);
-  container.appendChild(item);
- });
- if(!editingExistingPhotos.length&&!editSelectedFiles.length){
-  container.innerHTML='<span class="muted">Фотографии не добавлены.</span>';
- }
-}
-function removeExistingEditPhoto(index){
- editingExistingPhotos.splice(index,1);
- renderEditPhotos();
-}
-function removeNewEditPhoto(index){
- editSelectedFiles.splice(index,1);
- $("editPhotos").value="";
- renderEditPhotos();
-}
-function previewEditPhotos(){
- const files=[...$("editPhotos").files];
- for(const file of files){
-  if(file.size>8*1024*1024){
-   notify("Файл "+file.name+" больше 8 МБ.");
-   $("editPhotos").value="";
-   return;
-  }
- }
- if(editingExistingPhotos.length+editSelectedFiles.length+files.length>10){
-  notify("В объявлении может быть не более 10 фотографий.");
-  $("editPhotos").value="";
-  return;
- }
- editSelectedFiles.push(...files);
- $("editPhotos").value="";
- renderEditPhotos();
-}
- function previewPhotos(){
- const files=[...$("adPhotos").files];
- if(files.length>10){notify("Можно добавить не более 10 фотографий.");$("adPhotos").value="";selectedFiles=[];return}
- for(const f of files){
-  if(f.size>8*1024*1024){notify("Файл "+f.name+" больше 8 МБ.");$("adPhotos").value="";selectedFiles=[];return}
- }
- selectedFiles=files;
- $("photoPreview").innerHTML="";
- files.forEach(file=>{
+  const wrap=document.createElement("div");
+  wrap.style.position="relative";
+
   const img=document.createElement("img");
   img.className="thumb";
   img.src=URL.createObjectURL(file);
-  $("photoPreview").appendChild(img);
- });
-}
-async function uploadPhotos(files){
- const urls=[];
- for(const file of files){
-  const ext=(file.name.split(".").pop()||"jpg").replace(/[^a-z0-9]/gi,"");
-  const path=currentUser.id+"/"+Date.now()+"_"+Math.random().toString(36).slice(2)+"."+ext;
-  const {error}=await db.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type||"image/jpeg"});
-  if(error)throw error;
-  const {data}=db.storage.from(BUCKET).getPublicUrl(path);
-  urls.push(data.publicUrl);
- }
- return urls;
-}
-async function publishAd(){
- if(!currentUser){notify("Сначала войдите в аккаунт.");showScreen("profile");return}
- const title=$("adTitle").value.trim();
- const description=$("adDescription").value.trim();
- const price=Number($("adPrice").value);
- const category=$("adCategory").value;
- const city=$("adCity").value.trim();
- if(!title||!description||!city||$("adPrice").value===""){notify("Заполните название, описание, цену и город.");return}
- if(price<0||!Number.isFinite(price)){notify("Проверьте цену.");return}
- const button=$("publishButton");
- button.disabled=true;
- button.textContent="Публикуем…";
- try{
-  const urls=await uploadPhotos(selectedFiles);
-  const payload={
-   seller_id:currentUser.id,"заголовок":title,"описание":description,"цена":price,"категория":category,"город":city,
-   image_url:urls[0]||null,image_urls:urls,"статус":"active"
+
+  const remove=document.createElement("button");
+  remove.textContent="×";
+  remove.className="secondary";
+  remove.style.padding="3px 8px";
+  remove.onclick=()=>{
+   editSelectedFiles.splice(index,1);
+   renderEditPhotos();
   };
-  const {error}=await db.from("объявления").insert(payload);
-  if(error)throw error;
-  ["adTitle","adDescription","adPrice","adCity","adPhotos"].forEach(id=>$(id).value="");
-  $("photoPreview").innerHTML="";
-  selectedFiles=[];
-  notify("Объявление опубликовано!");
-  await loadAds();
-  showScreen("home");
- }catch(error){
-  notify("Ошибка публикации: "+error.message);
- }finally{
-  button.disabled=false;
-  button.textContent="Опубликовать объявление";
- }
-}
 
-async function loadMyAds(){
- if(!currentUser){
-  $("myAdsList").innerHTML='<div class="empty">Войдите в аккаунт, чтобы увидеть свои объявления.</div>';
-  return;
- }
- const {data,error}=await db.from("объявления").select("*").eq("seller_id",currentUser.id).order("created_at",{ascending:false});
- if(error){
-  $("myAdsList").innerHTML='<div class="empty">Не удалось загрузить объявления: '+esc(error.message)+'</div>';
-  return;
- }
- if(!data.length){
-  $("myAdsList").innerHTML='<div class="empty">У вас пока нет объявлений.</div>';
-  return;
- }
- $("myAdsList").innerHTML=data.map(normalizeAd).map(ad=>{
-  const image=adImage(ad);
-  return `<div class="list-row">${image?`<img src="${esc(image)}">`:`<div class="no-photo" style="width:76px;height:76px">⌂</div>`}
-  <div class="list-row-info"><strong>${esc(ad.title)}</strong><div class="muted">${money(ad.price)} · ${esc(ad.status||"")}</div>
-  <div class="list-row-actions"><button class="secondary" onclick="editAd('${esc(ad.id)}')">Редактировать</button><button class="secondary danger" onclick="deleteAd('${esc(ad.id)}')">Удалить</button></div></div></div>`;
- }).join("");
-}
-
-/* Открытие отдельной формы редактирования */
-async function editAd(id){
- if(!currentUser){notify("Сначала войдите в аккаунт.");showScreen("profile");return}
- let {data:ad,error}=await db.from("объявления").select("*").eq("id",id).eq("seller_id",currentUser.id).single();
- if(error||!ad){notify("Не удалось открыть объявление для редактирования.");return}
- ad=normalizeAd(ad);
- editingAdId=String(ad.id);
- editingExistingPhotos=adPhotos(ad).slice();
- editSelectedFiles=[];
- $("editTitle").value=ad.title||"";
- $("editDescription").value=ad.description||"";
- $("editPrice").value=ad.price??"";
- $("editCategory").value=ad.category||CATEGORIES[1];
- $("editCity").value=ad.city||"";
- $("editPhotos").value="";
- renderEditPhotos();
- showScreen("edit");
-}
-
-function renderEditPhotos(){
- const container=$("editPhotoPreview");
- container.innerHTML="";
- editingExistingPhotos.forEach((url,index)=>{
-  const item=document.createElement("div");
-  item.className="edit-photo-item";
-  const img=document.createElement("img");
-  img.src=url;
-  img.alt="Фотография объявления";
-  const remove=document.createElement("button");
-  remove.type="button";
-  remove.textContent="×";
-  remove.title="Удалить фотографию";
-  remove.onclick=()=>removeExistingEditPhoto(index);
-  const label=document.createElement("div");
-  label.className="edit-photo-label";
-  label.textContent="Текущая фотография";
-  item.append(img,remove,label);
-  container.appendChild(item);
+  wrap.append(img,remove);
+  box.appendChild(wrap);
  });
- editSelectedFiles.forEach((file,index)=>{
-  const item=document.createElement("div");
-  item.className="edit-photo-item";
-  const img=document.createElement("img");
-  img.src=URL.createObjectURL(file);
-  img.alt="Новая фотография";
-  const remove=document.createElement("button");
-  remove.type="button";
-  remove.textContent="×";
-  remove.title="Убрать новую фотографию";
-  remove.onclick=()=>removeNewEditPhoto(index);
-  const label=document.createElement("div");
-  label.className="edit-photo-label";
-  label.textContent="Новая фотография";
-  item.append(img,remove,label);
-  container.appendChild(item);
- });
+
  if(!editingExistingPhotos.length&&!editSelectedFiles.length){
-  container.innerHTML='<span class="muted">Фотографии не добавлены.</span>';
+  box.innerHTML='<span class="muted">Фотографий нет.</span>';
  }
 }
-function removeExistingEditPhoto(index){
- editingExistingPhotos.splice(index,1);
- renderEditPhotos();
-}
-function removeNewEditPhoto(index){
- editSelectedFiles.splice(index,1);
- $("editPhotos").value="";
- renderEditPhotos();
-}
+
 function previewEditPhotos(){
  const files=[...$("editPhotos").files];
+
  for(const file of files){
   if(file.size>8*1024*1024){
    notify("Файл "+file.name+" больше 8 МБ.");
@@ -1041,69 +1339,85 @@ function previewEditPhotos(){
    return;
   }
  }
+
  if(editingExistingPhotos.length+editSelectedFiles.length+files.length>10){
-  notify("В объявлении может быть не более 10 фотографий.");
+  notify("Можно добавить не более 10 фотографий.");
   $("editPhotos").value="";
   return;
  }
+
  editSelectedFiles.push(...files);
  $("editPhotos").value="";
  renderEditPhotos();
 }
- function cancelEdit(){
+
+function cancelEdit(){
  editingAdId=null;
  editingExistingPhotos=[];
  editSelectedFiles=[];
  $("editPhotos").value="";
  showScreen("my");
 }
+
 async function saveEditedAd(){
- if(!currentUser||!editingAdId){notify("Не найдено объявление для сохранения.");return}
+ if(!currentUser||!editingAdId){
+  notify("Не найдено объявление для сохранения.");
+  return;
+ }
+
  const title=$("editTitle").value.trim();
  const description=$("editDescription").value.trim();
  const priceValue=$("editPrice").value;
  const price=Number(priceValue);
  const category=$("editCategory").value;
  const city=$("editCity").value.trim();
+
  if(!title||!description||!city||priceValue===""){
-  notify("Заполните название, описание, цену и город.");
+  notify("Заполните все поля.");
   return;
  }
+
  if(!Number.isFinite(price)||price<0){
   notify("Проверьте цену.");
   return;
  }
- if(editingExistingPhotos.length+editSelectedFiles.length>10){
-  notify("В объявлении может быть не более 10 фотографий.");
-  return;
- }
+
  const button=$("saveEditButton");
  button.disabled=true;
  button.textContent="Сохраняем…";
+
  try{
   const uploaded=await uploadPhotos(editSelectedFiles);
-  const finalPhotos=[...editingExistingPhotos,...uploaded];
+  const photos=[...editingExistingPhotos,...uploaded];
+
   const payload={
    "заголовок":title,
    "описание":description,
    "цена":price,
    "категория":category,
    "город":city,
-   image_url:finalPhotos[0]||null,
-   image_urls:finalPhotos
+   image_url:photos[0]||null,
+   image_urls:photos
   };
-  const {error}=await db.from("объявления").update(payload).eq("id",editingAdId).eq("seller_id",currentUser.id);
+
+  const {error}=await db.from("объявления")
+   .update(payload)
+   .eq("id",editingAdId)
+   .eq("seller_id",currentUser.id);
+
   if(error)throw error;
+
   notify("Изменения сохранены!");
+
   editingAdId=null;
   editingExistingPhotos=[];
   editSelectedFiles=[];
-  $("editPhotos").value="";
+
   await loadAds();
   await loadMyAds();
   showScreen("my");
  }catch(error){
-  console.error("Ошибка сохранения объявления:",error);
+  console.error("Сохранение:",error);
   notify("Не удалось сохранить: "+error.message);
  }finally{
   button.disabled=false;
@@ -1112,58 +1426,303 @@ async function saveEditedAd(){
 }
 
 async function deleteAd(id){
+ if(!currentUser)return;
  if(!confirm("Удалить это объявление?"))return;
- const {error}=await db.from("объявления").delete().eq("id",id).eq("seller_id",currentUser.id);
- if(error){notify("Не удалось удалить: "+error.message);return}
+
+ const {error}=await db.from("объявления")
+  .delete()
+  .eq("id",id)
+  .eq("seller_id",currentUser.id);
+
+ if(error){
+  notify("Не удалось удалить: "+error.message);
+  return;
+ }
+
  notify("Объявление удалено.");
  await loadAds();
- loadMyAds();
+ await loadMyAds();
 }
+
+/* ПЕРЕПИСКА С ПРОДАВЦОМ */
+
+async function contactSeller(){
+ if(!currentUser){
+  closeDetail();
+  showScreen("profile");
+  notify("Войдите в аккаунт, чтобы написать продавцу.");
+  return;
+ }
+
+ if(!currentAd)return;
+
+ if(String(currentAd.seller_id)===String(currentUser.id)){
+  notify("Это ваше объявление.");
+  return;
+ }
+
+ try{
+  const {data:existing,error:findError}=await db.from("разговоры")
+   .select("*")
+   .eq("listing_id",currentAd.id)
+   .eq("buyer_id",currentUser.id)
+   .eq("seller_id",currentAd.seller_id)
+   .maybeSingle();
+
+  if(findError)throw findError;
+
+  let conversation=existing;
+
+  if(!conversation){
+   const {data,error}=await db.from("разговоры")
+    .insert({
+     listing_id:currentAd.id,
+     buyer_id:currentUser.id,
+     seller_id:currentAd.seller_id
+    })
+    .select("*")
+    .single();
+
+   if(error)throw error;
+   conversation=data;
+  }
+
+  closeDetail();
+  showScreen("messages");
+  await loadConversations();
+  await openConversation(String(conversation.id));
+
+ }catch(error){
+  console.error("Создание переписки:",error);
+  notify("Не удалось открыть переписку: "+error.message);
+ }
+}
+
+async function loadConversations(){
+ const list=$("conversationList");
+
+ if(!currentUser){
+  list.innerHTML='<div class="empty">Войдите в аккаунт, чтобы увидеть переписки.</div>';
+  $("chatActive").style.display="none";
+  $("chatEmpty").style.display="block";
+  return;
+ }
+
+ list.innerHTML='<div class="empty">Загружаем переписки…</div>';
+
+ try{
+  const {data,error}=await db.from("разговоры")
+   .select("*")
+   .or("buyer_id.eq."+currentUser.id+",seller_id.eq."+currentUser.id)
+   .order("created_at",{ascending:false});
+
+  if(error)throw error;
+
+  conversations=data||[];
+
+  if(!conversations.length){
+   list.innerHTML='<div class="empty">Пока нет переписок.</div>';
+   $("chatActive").style.display="none";
+   $("chatEmpty").style.display="block";
+   return;
+  }
+
+  const listingIds=[...new Set(conversations.map(c=>c.listing_id).filter(Boolean))];
+  let titleMap={};
+
+  if(listingIds.length){
+   const {data:listings}=await db.from("объявления")
+    .select("id,заголовок")
+    .in("id",listingIds);
+
+   (listings||[]).forEach(a=>{
+    titleMap[String(a.id)]=a["заголовок"]||"Объявление";
+   });
+  }
+
+  const ids=conversations.map(c=>c.id);
+  let latestMap={};
+
+  const {data:recent,error:recentError}=await db.from("сообщения")
+   .select("conversation_id,тело,created_at")
+   .in("conversation_id",ids)
+   .order("created_at",{ascending:false});
+
+  if(!recentError){
+   (recent||[]).forEach(m=>{
+    if(!latestMap[String(m.conversation_id)]){
+     latestMap[String(m.conversation_id)]=m;
+    }
+   });
+  }
+
+  list.innerHTML=conversations.map(c=>{
+   const id=String(c.id);
+   const title=titleMap[String(c.listing_id)]||"Объявление";
+   const last=latestMap[id]?.["тело"]||"Напишите первое сообщение";
+
+   return `
+   <button class="conversation ${id===String(activeConversationId)?"active":""}"
+    onclick="openConversation('${esc(id)}')">
+    <strong>${esc(title)}</strong>
+    <span>${esc(last)}</span>
+   </button>`;
+  }).join("");
+
+ }catch(error){
+  console.error("Загрузка переписок:",error);
+  list.innerHTML='<div class="empty">Ошибка загрузки: '+esc(error.message)+'</div>';
+ }
+}
+
+async function openConversation(id){
+ const conversation=conversations.find(c=>String(c.id)===String(id));
+
+ if(!conversation){
+  await loadConversations();
+  return;
+ }
+
+ activeConversationId=String(id);
+
+ const ad=allAds.find(a=>String(a.id)===String(conversation.listing_id));
+ $("chatAdTitle").textContent=ad?.title||"Переписка по объявлению";
+
+ const isBuyer=String(conversation.buyer_id)===String(currentUser.id);
+ $("chatParticipant").textContent=isBuyer
+  ?"Вы покупатель · продавец"
+  :"Вы продавец · покупатель";
+
+ $("chatEmpty").style.display="none";
+ $("chatActive").style.display="block";
+
+ await loadMessages(id);
+ await loadConversations();
+}
+
+async function loadMessages(id){
+ if(!currentUser||!id)return;
+
+ const box=$("chatMessages");
+ box.innerHTML='<div class="empty">Загружаем сообщения…</div>';
+
+ try{
+  const {data,error}=await db.from("сообщения")
+   .select("*")
+   .eq("conversation_id",id)
+   .order("created_at",{ascending:true});
+
+  if(error)throw error;
+
+  if(!data?.length){
+   box.innerHTML='<div class="empty">Сообщений пока нет. Напишите первым!</div>';
+   return;
+  }
+
+  box.innerHTML=data.map(m=>{
+   const mine=String(m.sender_id)===String(currentUser.id);
+   const time=m.created_at
+    ?new Date(m.created_at).toLocaleString("ru-RU",{
+      day:"2-digit",
+      month:"2-digit",
+      hour:"2-digit",
+      minute:"2-digit"
+     })
+    :"";
+
+   return `
+   <div class="bubble ${mine?"mine":""}">
+    ${esc(m["тело"])}
+    <div class="bubble-time">${esc(time)}</div>
+   </div>`;
+  }).join("");
+
+  box.scrollTop=box.scrollHeight;
+
+ }catch(error){
+  console.error("Загрузка сообщений:",error);
+  box.innerHTML='<div class="empty">Не удалось загрузить сообщения: '+esc(error.message)+'</div>';
+ }
+}
+
+async function sendMessage(event){
+ event.preventDefault();
+
+ if(!currentUser||!activeConversationId){
+  notify("Сначала откройте переписку.");
+  return;
+ }
+
+ const input=$("messageInput");
+ const body=input.value.trim();
+
+ if(!body)return;
+
+ const button=$("sendMessageButton");
+ button.disabled=true;
+ button.textContent="Отправляем…";
+
+ try{
+  const {error}=await db.from("сообщения").insert({
+   conversation_id:activeConversationId,
+   sender_id:currentUser.id,
+   "тело":body
+  });
+
+  if(error)throw error;
+
+  input.value="";
+  await loadMessages(activeConversationId);
+  await loadConversations();
+
+ }catch(error){
+  console.error("Отправка сообщения:",error);
+  notify("Не удалось отправить сообщение: "+error.message);
+ }finally{
+  button.disabled=false;
+  button.textContent="Отправить";
+ }
+}
+
+/* ЗАПУСК ПРИЛОЖЕНИЯ */
 
 async function init(){
  setupCategories();
- setupCardPhotoCounters();
+
  try{
-  const {data}=await db.auth.getUser();
+  const {data,error}=await db.auth.getUser();
+
+  if(error)throw error;
+
   currentUser=data?.user||null;
-  await loadFavoriteIds();
+
   await updateProfile();
+  await loadFavoriteIds();
   await loadAds();
+
  }catch(error){
-  console.error("Ошибка запуска приложения:",error);
-  $("adsGrid").innerHTML='<div class="empty">Ошибка подключения. Обновите страницу и попробуйте снова.</div>';
-  $("accountButton").textContent="Войти";
+  console.error("Запуск приложения:",error);
+  $("adsGrid").innerHTML=
+   '<div class="empty">Ошибка подключения: '+esc(error.message)+'</div>';
  }
 }
 
-let viewerTouchX=0;
-$("photoViewer").addEventListener("touchstart",e=>{viewerTouchX=e.changedTouches[0].clientX},{passive:true});
-$("photoViewer").addEventListener("touchend",e=>{
- const dx=e.changedTouches[0].clientX-viewerTouchX;
- if(Math.abs(dx)>45)stepViewerPhoto(dx<0?1:-1);
-},{passive:true});
-$("detailImage").addEventListener("touchstart",e=>{viewerTouchX=e.changedTouches[0].clientX},{passive:true});
-$("detailImage").addEventListener("touchend",e=>{
- const dx=e.changedTouches[0].clientX-viewerTouchX;
- if(Math.abs(dx)>45){
-  const photos=adPhotos(currentAd);
-  if(photos.length>1){
-   currentPhotoIndex=(currentPhotoIndex+(dx<0?1:-1)+photos.length)%photos.length;
-   setDetailPhoto(currentPhotoIndex);
-  }
- }
-},{passive:true});
-
-/* Обработчик входа: не вызываем getUser внутри события авторизации */
 db.auth.onAuthStateChange((event,session)=>{
  currentUser=session?.user||null;
+
  $("accountButton").textContent=currentUser?"Кабинет":"Войти";
  $("authBlock").style.display=currentUser?"none":"block";
  $("loggedActions").style.display=currentUser?"block":"none";
- $("profileInfo").textContent=currentUser?("Вы вошли: "+currentUser.email):"Вы не вошли в аккаунт.";
- Promise.resolve().then(()=>{
-  loadFavoriteIds();
-  if($("messagesScreen").classList.contains("active"))loadConversations();
+ $("profileInfo").textContent=currentUser
+  ?"Вы вошли: "+currentUser.email
+  :"Вы не вошли в аккаунт.";
+
+ Promise.resolve().then(async()=>{
+  await loadFavoriteIds();
+
+  if($("messagesScreen").classList.contains("active")){
+   await loadConversations();
+  }
  });
 });
 
