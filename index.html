@@ -1050,4 +1050,124 @@ function previewEditPhotos(){
  $("editPhotos").value="";
  renderEditPhotos();
 }
- 
+ function cancelEdit(){
+ editingAdId=null;
+ editingExistingPhotos=[];
+ editSelectedFiles=[];
+ $("editPhotos").value="";
+ showScreen("my");
+}
+async function saveEditedAd(){
+ if(!currentUser||!editingAdId){notify("Не найдено объявление для сохранения.");return}
+ const title=$("editTitle").value.trim();
+ const description=$("editDescription").value.trim();
+ const priceValue=$("editPrice").value;
+ const price=Number(priceValue);
+ const category=$("editCategory").value;
+ const city=$("editCity").value.trim();
+ if(!title||!description||!city||priceValue===""){
+  notify("Заполните название, описание, цену и город.");
+  return;
+ }
+ if(!Number.isFinite(price)||price<0){
+  notify("Проверьте цену.");
+  return;
+ }
+ if(editingExistingPhotos.length+editSelectedFiles.length>10){
+  notify("В объявлении может быть не более 10 фотографий.");
+  return;
+ }
+ const button=$("saveEditButton");
+ button.disabled=true;
+ button.textContent="Сохраняем…";
+ try{
+  const uploaded=await uploadPhotos(editSelectedFiles);
+  const finalPhotos=[...editingExistingPhotos,...uploaded];
+  const payload={
+   "заголовок":title,
+   "описание":description,
+   "цена":price,
+   "категория":category,
+   "город":city,
+   image_url:finalPhotos[0]||null,
+   image_urls:finalPhotos
+  };
+  const {error}=await db.from("объявления").update(payload).eq("id",editingAdId).eq("seller_id",currentUser.id);
+  if(error)throw error;
+  notify("Изменения сохранены!");
+  editingAdId=null;
+  editingExistingPhotos=[];
+  editSelectedFiles=[];
+  $("editPhotos").value="";
+  await loadAds();
+  await loadMyAds();
+  showScreen("my");
+ }catch(error){
+  console.error("Ошибка сохранения объявления:",error);
+  notify("Не удалось сохранить: "+error.message);
+ }finally{
+  button.disabled=false;
+  button.textContent="Сохранить изменения";
+ }
+}
+
+async function deleteAd(id){
+ if(!confirm("Удалить это объявление?"))return;
+ const {error}=await db.from("объявления").delete().eq("id",id).eq("seller_id",currentUser.id);
+ if(error){notify("Не удалось удалить: "+error.message);return}
+ notify("Объявление удалено.");
+ await loadAds();
+ loadMyAds();
+}
+
+async function init(){
+ setupCategories();
+ setupCardPhotoCounters();
+ try{
+  const {data}=await db.auth.getUser();
+  currentUser=data?.user||null;
+  await loadFavoriteIds();
+  await updateProfile();
+  await loadAds();
+ }catch(error){
+  console.error("Ошибка запуска приложения:",error);
+  $("adsGrid").innerHTML='<div class="empty">Ошибка подключения. Обновите страницу и попробуйте снова.</div>';
+  $("accountButton").textContent="Войти";
+ }
+}
+
+let viewerTouchX=0;
+$("photoViewer").addEventListener("touchstart",e=>{viewerTouchX=e.changedTouches[0].clientX},{passive:true});
+$("photoViewer").addEventListener("touchend",e=>{
+ const dx=e.changedTouches[0].clientX-viewerTouchX;
+ if(Math.abs(dx)>45)stepViewerPhoto(dx<0?1:-1);
+},{passive:true});
+$("detailImage").addEventListener("touchstart",e=>{viewerTouchX=e.changedTouches[0].clientX},{passive:true});
+$("detailImage").addEventListener("touchend",e=>{
+ const dx=e.changedTouches[0].clientX-viewerTouchX;
+ if(Math.abs(dx)>45){
+  const photos=adPhotos(currentAd);
+  if(photos.length>1){
+   currentPhotoIndex=(currentPhotoIndex+(dx<0?1:-1)+photos.length)%photos.length;
+   setDetailPhoto(currentPhotoIndex);
+  }
+ }
+},{passive:true});
+
+/* Обработчик входа: не вызываем getUser внутри события авторизации */
+db.auth.onAuthStateChange((event,session)=>{
+ currentUser=session?.user||null;
+ $("accountButton").textContent=currentUser?"Кабинет":"Войти";
+ $("authBlock").style.display=currentUser?"none":"block";
+ $("loggedActions").style.display=currentUser?"block":"none";
+ $("profileInfo").textContent=currentUser?("Вы вошли: "+currentUser.email):"Вы не вошли в аккаунт.";
+ Promise.resolve().then(()=>{
+  loadFavoriteIds();
+  if($("messagesScreen").classList.contains("active"))loadConversations();
+ });
+});
+
+init();
+</script>
+</body>
+</html>
