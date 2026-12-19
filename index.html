@@ -52,14 +52,13 @@ button:disabled{opacity:.5}
 #detail img{width:100%;max-height:350px;object-fit:contain}
 .photo-list{display:flex;gap:7px;overflow:auto;margin:12px 0}
 .photo-list img{width:85px;height:85px;object-fit:cover;border-radius:8px;flex-shrink:0}
-.message{background:#e9f4ee;padding:10px;border-radius:10px;margin:7px 0;max-width:85%;overflow-wrap:anywhere}
+.message{background:#e9f4ee;padding:10px;border-radius:10px;margin:7px 0;max-width:85%;overflow-wrap:anywhere;white-space:pre-wrap}
 .message.mine{margin-left:auto;background:#d9f0e5}
 @media(min-width:650px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 </head>
 
 <body>
-
 <header>
 <h1>Находи</h1>
 <p>Вещи рядом с тобой</p>
@@ -128,6 +127,7 @@ button:disabled{opacity:.5}
 
 <div id="chatWindow" class="panel hidden">
 <button class="secondary" onclick="closeChat()">← Назад к чатам</button>
+<div id="chatTitle"></div>
 <div id="messages"></div>
 <textarea id="messageText" placeholder="Написать сообщение"></textarea>
 <button onclick="sendMessage()">Отправить</button>
@@ -172,15 +172,10 @@ button:disabled{opacity:.5}
 
 <script>
 const SUPABASE_URL = "https://tvjwsvhwuevigimqkylj.supabase.co";
-
 const SUPABASE_KEY = "sb_publishable_Xfqvq6n7vMhflFFxWF4rGg_sOgVuGvi";
-
 const BUCKET = "product-photos";
 
-const db = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_KEY
-);
+const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let currentUser=null;
 let allListings=[];
@@ -211,9 +206,9 @@ return String(value??"").replace(/[&<>"']/g,c=>({
 
 function setCategory(category){
 selectedCategory=category;
-document.querySelectorAll("#categories button").forEach(b=>
-b.classList.toggle("active",b.textContent===category||(category===""&&b.textContent==="Все"))
-);
+document.querySelectorAll("#categories button").forEach(b=>{
+b.classList.toggle("active",b.textContent===category||(category===""&&b.textContent==="Все"));
+});
 loadListings();
 }
 
@@ -223,7 +218,8 @@ return item.image_url||item.image_urls?.[0]||"";
 
 function cardHTML(item){
 const image=imageOf(item);
-return `<article class="card">
+return `
+<article class="card">
 <img src="${escapeHTML(image)}" alt="" onerror="this.style.display='none'">
 <div class="card-body">
 <h3>${escapeHTML(item.title)}</h3>
@@ -233,7 +229,8 @@ return `<article class="card">
 <button onclick="openDetail(${Number(item.id)})">Открыть</button>
 <button class="secondary" onclick="toggleFavorite(${Number(item.id)})">♡</button>
 </div>
-</div></article>`;
+</div>
+</article>`;
 }
 
 async function loadListings(){
@@ -270,11 +267,7 @@ return;
 
 const {error}=await db.auth.signUp({email,password});
 
-if(error){
-notify(error.message,true);
-return;
-}
-
+if(error){notify(error.message,true);return;}
 notify("Регистрация выполнена. Если потребуется, подтверди почту.");
 }
 
@@ -284,10 +277,7 @@ const password=document.getElementById("password").value;
 
 const {data,error}=await db.auth.signInWithPassword({email,password});
 
-if(error){
-notify(error.message,true);
-return;
-}
+if(error){notify(error.message,true);return;}
 
 currentUser=data.user;
 updateAuth();
@@ -297,6 +287,7 @@ notify("Ты вошёл в аккаунт.");
 async function signOut(){
 await db.auth.signOut();
 currentUser=null;
+currentChat=null;
 updateAuth();
 notify("Вы вышли из аккаунта.");
 }
@@ -377,7 +368,6 @@ document.getElementById(id).value="";
 });
 
 notify("Объявление опубликовано!");
-
 showSection("home",document.querySelectorAll(".bottom button")[0]);
 await loadListings();
 
@@ -394,7 +384,6 @@ const item=allListings.find(x=>Number(x.id)===Number(id));
 if(!item)return;
 
 currentListing=item;
-
 const photos=item.image_urls?.length?item.image_urls:[item.image_url].filter(Boolean);
 
 document.getElementById("detailContent").innerHTML=`
@@ -427,27 +416,18 @@ const {data,error}=await db.from("favorites")
 .eq("listing_id",id)
 .maybeSingle();
 
-if(error){
-notify(error.message,true);
-return;
-}
+if(error){notify(error.message,true);return;}
 
 if(data){
 const result=await db.from("favorites").delete().eq("id",data.id);
-if(result.error){
-notify(result.error.message,true);
-return;
-}
+if(result.error){notify(result.error.message,true);return;}
 notify("Удалено из избранного");
 }else{
 const result=await db.from("favorites").insert({
 user_id:currentUser.id,
 listing_id:id
 });
-if(result.error){
-notify(result.error.message,true);
-return;
-}
+if(result.error){notify(result.error.message,true);return;}
 notify("Добавлено в избранное");
 }
 }
@@ -464,10 +444,7 @@ const {data,error}=await db.from("favorites")
 .select("listing_id")
 .eq("user_id",currentUser.id);
 
-if(error){
-box.innerHTML=escapeHTML(error.message);
-return;
-}
+if(error){box.innerHTML=escapeHTML(error.message);return;}
 
 const ids=(data||[]).map(x=>x.listing_id);
 
@@ -478,10 +455,7 @@ return;
 
 const {data:items,error:e}=await db.from("listings").select("*").in("id",ids);
 
-if(e){
-box.innerHTML=escapeHTML(e.message);
-return;
-}
+if(e){box.innerHTML=escapeHTML(e.message);return;}
 
 box.innerHTML=items?.length?items.map(cardHTML).join(""):"<p>Пока ничего не добавлено.</p>";
 }
@@ -496,10 +470,7 @@ const {data,error}=await db.from("listings")
 
 const box=document.getElementById("myListings");
 
-if(error){
-box.innerHTML=escapeHTML(error.message);
-return;
-}
+if(error){box.innerHTML=escapeHTML(error.message);return;}
 
 box.innerHTML=data?.length?data.map(item=>
 cardHTML(item)+`<button class="danger" onclick="deleteListing(${Number(item.id)})">Удалить</button>`
@@ -514,17 +485,15 @@ const {error}=await db.from("listings")
 .eq("id",id)
 .eq("seller_id",currentUser.id);
 
-if(error){
-notify(error.message,true);
-return;
-}
+if(error){notify(error.message,true);return;}
 
 closeDetail();
 notify("Объявление удалено.");
-
 await loadListings();
 await loadMyListings();
 }
+
+/* ЧАТЫ */
 
 async function startChat(listingId){
 if(!currentUser){
@@ -548,10 +517,7 @@ const {data:existing,error}=await db.from("conversations")
 .eq("seller_id",item.seller_id)
 .maybeSingle();
 
-if(error){
-notify(error.message,true);
-return;
-}
+if(error){notify("Ошибка поиска чата: "+error.message,true);return;}
 
 let conversation=existing;
 
@@ -565,11 +531,7 @@ seller_id:item.seller_id
 .select()
 .single();
 
-if(e){
-notify(e.message,true);
-return;
-}
-
+if(e){notify("Не удалось создать чат: "+e.message,true);return;}
 conversation=data;
 }
 
@@ -577,10 +539,10 @@ currentChat=conversation;
 closeDetail();
 
 showSection("chats",document.querySelectorAll(".bottom button")[3]);
-
 document.getElementById("chatList").classList.add("hidden");
 document.getElementById("chatWindow").classList.remove("hidden");
 
+await showChatTitle();
 await loadMessages();
 }
 
@@ -593,48 +555,84 @@ return;
 document.getElementById("chatWindow").classList.add("hidden");
 document.getElementById("chatList").classList.remove("hidden");
 
+const box=document.getElementById("chatList");
+box.innerHTML="<p>Загружаем чаты...</p>";
+
 const {data,error}=await db.from("conversations")
-.select("*, listings(title)")
+.select("*")
 .or(`buyer_id.eq.${currentUser.id},seller_id.eq.${currentUser.id}`)
 .order("created_at",{ascending:false});
 
 if(error){
-document.getElementById("chatList").innerHTML=escapeHTML(error.message);
+box.innerHTML=escapeHTML(error.message);
 return;
 }
 
-document.getElementById("chatList").innerHTML=data?.length?
-data.map(c=>`
+if(!data?.length){
+box.innerHTML="<p>Пока нет переписок.</p>";
+return;
+}
+
+const listingIds=[...new Set(data.map(c=>c.listing_id).filter(Boolean))];
+
+let listingsById={};
+
+if(listingIds.length){
+const {data:listings,error:listingError}=await db.from("listings")
+.select("id,title")
+.in("id",listingIds);
+
+if(!listingError){
+(listings||[]).forEach(item=>{
+listingsById[String(item.id)]=item.title;
+});
+}
+}
+
+box.innerHTML=data.map(c=>`
 <div class="panel">
-<b>${escapeHTML(c.listings?.title||"Объявление")}</b>
+<b>${escapeHTML(listingsById[String(c.listing_id)]||"Объявление")}</b>
+<p class="muted">${c.buyer_id===currentUser.id?"Ты покупатель":"Ты продавец"}</p>
 <button onclick="openChat('${escapeHTML(c.id)}')">Открыть чат</button>
 </div>
-`).join(""):"<p>Пока нет переписок.</p>";
+`).join("");
 }
 
 async function openChat(id){
 const {data,error}=await db.from("conversations")
-.select("*, listings(title)")
+.select("*")
 .eq("id",id)
 .single();
 
-if(error){
-notify(error.message,true);
-return;
-}
+if(error){notify("Не удалось открыть чат: "+error.message,true);return;}
 
 currentChat=data;
 
 document.getElementById("chatList").classList.add("hidden");
 document.getElementById("chatWindow").classList.remove("hidden");
 
+await showChatTitle();
 await loadMessages();
+}
+
+async function showChatTitle(){
+if(!currentChat)return;
+
+const {data}=await db.from("listings")
+.select("title")
+.eq("id",currentChat.listing_id)
+.maybeSingle();
+
+document.getElementById("chatTitle").innerHTML=
+`<h3>${escapeHTML(data?.title||"Переписка")}</h3>`;
 }
 
 function closeChat(){
 currentChat=null;
 document.getElementById("chatWindow").classList.add("hidden");
 document.getElementById("chatList").classList.remove("hidden");
+document.getElementById("messages").innerHTML="";
+document.getElementById("messageText").value="";
 }
 
 async function loadMessages(){
@@ -655,7 +653,7 @@ return;
 
 box.innerHTML=(data||[]).map(m=>`
 <div class="message ${m.sender_id===currentUser.id?"mine":""}">
-${escapeHTML(m.text||"")}
+${escapeHTML(m["тело"]||"")}
 </div>
 `).join("")||"<p>Начни переписку.</p>";
 
@@ -665,24 +663,32 @@ box.scrollTop=box.scrollHeight;
 async function sendMessage(){
 if(!currentUser||!currentChat)return;
 
-const message=document.getElementById("messageText").value.trim();
+const input=document.getElementById("messageText");
+const message=input.value.trim();
 
 if(!message)return;
+
+const button=document.querySelector("#chatWindow button:last-child");
+button.disabled=true;
 
 const {error}=await db.from("messages").insert({
 conversation_id:currentChat.id,
 sender_id:currentUser.id,
-text:message
+"тело":message
 });
+
+button.disabled=false;
 
 if(error){
 notify("Ошибка отправки: "+error.message,true);
 return;
 }
 
-document.getElementById("messageText").value="";
+input.value="";
 await loadMessages();
 }
+
+/* ЗАПУСК */
 
 async function initialize(){
 const {data,error}=await db.auth.getSession();
@@ -694,7 +700,6 @@ return;
 
 currentUser=data.session?.user||null;
 updateAuth();
-
 await loadListings();
 }
 
@@ -705,7 +710,5 @@ updateAuth();
 
 initialize();
 </script>
-
 </body>
 </html>
-
