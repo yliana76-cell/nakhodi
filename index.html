@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -53,6 +54,22 @@ button:disabled{opacity:.5}
 .photo-list img{width:85px;height:85px;object-fit:cover;border-radius:8px;flex-shrink:0}
 .message{background:#e9f4ee;padding:10px;border-radius:10px;margin:7px 0;max-width:85%;overflow-wrap:anywhere;white-space:pre-wrap}
 .message.mine{margin-left:auto;background:#d9f0e5}
+
+.password-wrap{position:relative;width:100%}
+.password-wrap input{padding-right:58px}
+.password-eye{
+position:absolute;
+right:5px;
+top:10px;
+width:44px;
+height:42px;
+padding:6px;
+margin:0;
+background:transparent;
+color:#333;
+font-size:20px;
+}
+
 @media(min-width:650px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 </head>
@@ -139,7 +156,12 @@ button:disabled{opacity:.5}
 <div class="panel" id="authPanel">
 <h3>Вход или регистрация</h3>
 <input id="email" type="email" placeholder="Электронная почта">
+
+<div class="password-wrap">
 <input id="password" type="password" placeholder="Пароль">
+<button type="button" class="password-eye" onclick="togglePassword()" aria-label="Показать или скрыть пароль">👁</button>
+</div>
+
 <button onclick="signIn()">Войти</button>
 <button class="secondary" onclick="signUp()">Зарегистрироваться</button>
 </div>
@@ -253,6 +275,17 @@ return;
 
 allListings=data||[];
 box.innerHTML=allListings.length?allListings.map(cardHTML).join(""):"<p>Пока нет объявлений. Будь первым!</p>";
+}
+
+function togglePassword(){
+const password=document.getElementById("password");
+const eye=document.querySelector(".password-eye");
+if(!password||!eye)return;
+
+const showing=password.type==="password";
+password.type=showing?"text":"password";
+eye.textContent=showing?"🙈":"👁";
+eye.setAttribute("aria-label",showing?"Скрыть пароль":"Показать пароль");
 }
 
 async function signUp(){
