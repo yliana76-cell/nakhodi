@@ -636,6 +636,29 @@ document.getElementById("messageText").value="";
 }
 
 async function loadMessages(){
+  if(!currentChat)return;
+
+  const box=document.getElementById("messages");
+  box.innerHTML="<p>Загружаем сообщения...</p>";
+
+  const {data,error}=await db.from("messages")
+    .select("*")
+    .eq("conversation_id",currentChat.id)
+    .order("created_at",{ascending:true});
+
+  if(error){
+    box.innerHTML=escapeHTML(error.message);
+    return;
+  }
+
+  box.innerHTML=(data||[]).map(m=>`
+    <div class="message ${m.sender_id===currentUser.id?"mine":""}">
+      ${escapeHTML(m["тело"]||"")}
+    </div>
+  `).join("")||"<p>Начни переписку.</p>";
+
+  box.scrollTop=box.scrollHeight;
+}
 if(!currentChat)return;
 
 const box=document.getElementById("messages");
