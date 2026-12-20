@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -73,6 +72,17 @@ button:disabled{opacity:.5}
 .password-wrap input{padding-right:58px}
 .password-eye{position:absolute;right:5px;top:10px;width:44px;height:42px;padding:6px;margin:0;background:transparent;color:#333;font-size:20px}
 .seller-link{display:inline;padding:0;border:0;background:transparent;color:var(--dark);text-decoration:underline;font-weight:600}
+
+/* ОТЗЫВЫ И РЕЙТИНГ */
+.rating-summary{background:#e8f4ee;border-radius:12px;padding:14px;margin:14px 0}
+.rating-number{font-size:30px;font-weight:bold;color:var(--dark)}
+.rating-stars{color:#f0a500;font-size:21px;letter-spacing:2px}
+.review-card{background:#f7f9f8;border:1px solid #e7ece9;border-radius:12px;padding:13px;margin:10px 0}
+.review-card p{margin:8px 0;overflow-wrap:anywhere}
+.review-date{font-size:11px;color:var(--muted)}
+.review-form{background:#f7f9f8;border-radius:12px;padding:13px;margin:14px 0}
+.review-form select{max-width:150px}
+.review-form textarea{min-height:75px}
 </style>
 </head>
 <body>
@@ -490,7 +500,6 @@ notify("Укажи имя продавца",true);
 return;
 }
 
-/* Сначала сохраняем имя в profiles */
 const {error:profileError}=await db
 .from("profiles")
 .upsert({
@@ -504,7 +513,6 @@ notify("Не удалось сохранить профиль: "+profileError.me
 return;
 }
 
-/* Обновляем имя в авторизации */
 const {error:authError}=await db.auth.updateUser({
 data:{full_name:name}
 });
@@ -513,7 +521,6 @@ if(authError){
 notify("Имя сохранено в профиле, но не обновлено в аккаунте: "+authError.message,true);
 }
 
-/* Обновляем старые объявления */
 const {error}=await db
 .from("listings")
 .update({seller_name:name})
@@ -539,6 +546,118 @@ notify("Имя продавца сохранено и обновлено во в
 
 await loadListings();
 await loadMyListings();
+}
+
+/* ==============================
+   ОТЗЫВЫ И РЕЙТИНГ ПРОДАВЦА
+============================== */
+
+function starsHTML(value){
+const rating=Math.round(Number(value)||0);
+return "★".repeat(rating)+"☆".repeat(5-rating);
+}
+
+function formatReviewDate(value){
+if(!value)return "";
+const date=new Date(value);
+if(Number.isNaN(date.getTime()))return "";
+return date.toLocaleDateString("ru-RU");
+}
+
+async function loadSellerReviews(sellerId){
+const {data,error}=await db
+.from("reviews")
+.select("*")
+.eq("seller_id",sellerId)
+.order("created_at",{ascending:false});
+
+if(error){
+console.error("Ошибка загрузки отзывов:",error.message);
+return {reviews:[],error};
+}
+
+return {reviews:data||[],error:null};
+}
+
+async function submitSellerReview(sellerId,sellerName){
+if(!currentUser){
+notify("Чтобы оставить отзыв, сначала войди в аккаунт",true);
+closeSellerProfile();
+showSection("profile",document.querySelectorAll(".bottom button")[4]);
+return;
+}
+
+if(String(currentUser.id)===String(sellerId)){
+notify("Нельзя оставить отзыв самому себе",true);
+return;
+}
+
+const rating=Number(document.getElementById("reviewRating")?.value);
+const comment=document.getElementById("reviewComment")?.value.trim()||"";
+
+if(!Number.isInteger(rating)||rating<1||rating>5){
+notify("Выбери оценку от 1 до 5 звёзд",true);
+return;
+}
+
+if(!comment){
+notify("Напиши текст отзыва",true);
+return;
+}
+
+if(comment.length>1000){
+notify("Отзыв не должен превышать 1000 символов",true);
+return;
+}
+
+const button=document.getElementById("submitReviewButton");
+if(button){
+button.disabled=true;
+button.textContent="Отправляем...";
+}
+
+try{
+const {data:existing,error:checkError}=await db
+.from("reviews")
+.select("id")
+.eq("seller_id",sellerId)
+.eq("buyer_id",currentUser.id)
+.maybeSingle();
+
+if(checkError)throw checkError;
+
+if(existing){
+notify("Ты уже оставлял отзыв этому продавцу",true);
+await openSellerProfile(sellerId,sellerName);
+return;
+}
+
+const reviewData={
+seller_id:sellerId,
+buyer_id:currentUser.id,
+"рейтинг":rating,
+"комментари":comment
+};
+
+const {error}=await db
+.from("reviews")
+.insert(reviewData);
+
+if(error)throw error;
+
+notify("Спасибо! Твой отзыв опубликован.");
+await openSellerProfile(sellerId,sellerName);
+
+}catch(error){
+console.error("Ошибка публикации отзыва:",error);
+notify("Не удалось сохранить отзыв: "+error.message,true);
+}finally{
+const currentButton=document.getElementById("submitReviewButton");
+if(currentButton){
+currentButton.disabled=false;
+currentButton.textContent="Опубликовать отзыв";
+}
+}
 }
 
 async function openSellerProfile(sellerId,sellerName){
@@ -580,9 +699,73 @@ allListings=[
 ...items
 ];
 
+const reviewResult=await loadSellerReviews(sellerId);
+const reviews=reviewResult.reviews;
+
+const ratings=reviews
+.map(r=>Number(r["рейтинг"]))
+.filter(r=>Number.isFinite(r)&&r>=1&&r<=5);
+
+const average=ratings.length
+?ratings.reduce((sum,value)=>sum+value,0)/ratings.length
+:0;
+
+const alreadyReviewed=!!(
+currentUser&&
+String(currentUser.id)!==String(sellerId)&&
+reviews.some(r=>String(r.buyer_id)===String(currentUser.id))
+);
+
+const reviewForm=currentUser&&String(currentUser.id)!==String(sellerId)
+?alreadyReviewed
+?`<div class="review-form"><b>Ты уже оставил отзыв этому продавцу.</b></div>`
+:`<div class="review-form">
+<h3>Оставить отзыв</h3>
+<label>Твоя оценка</label>
+<select id="reviewRating">
+<option value="5">★★★★★ — Отлично</option>
+<option value="4">★★★★☆ — Хорошо</option>
+<option value="3">★★★☆☆ — Нормально</option>
+<option value="2">★★☆☆☆ — Плохо</option>
+<option value="1">★☆☆☆☆ — Очень плохо</option>
+</select>
+<label>Комментарий</label>
+<textarea id="reviewComment" maxlength="1000" placeholder="Расскажи о своём опыте общения с продавцом"></textarea>
+<button id="submitReviewButton" onclick="submitSellerReview('${escapeHTML(sellerId)}','${escapeHTML(name)}')">Опубликовать отзыв</button>
+</div>`
+:!currentUser
+?`<div class="review-form"><p>Войди в аккаунт, чтобы оставить отзыв.</p><button onclick="closeSellerProfile();showSection('profile',document.querySelectorAll('.bottom button')[4])">Войти</button></div>`
+:"";
+
+const reviewsHTML=reviews.length
+?reviews.map(review=>{
+const rating=Number(review["рейтинг"])||0;
+return `
+<div class="review-card">
+<div class="rating-stars">${starsHTML(rating)}</div>
+<p>${escapeHTML(review["комментари"]||"")}</p>
+<div class="review-date">${formatReviewDate(review.created_at)}</div>
+</div>`;
+}).join("")
+:"<p class='muted'>Пока нет отзывов. Будь первым!</p>";
+
 box.innerHTML=`
 <h2>${escapeHTML(name)}</h2>
-<p class="muted">Объявления продавца</p>
+
+<div class="rating-summary">
+<div class="rating-number">${average?average.toFixed(1):"—"}</div>
+<div class="rating-stars">${average?starsHTML(average):"☆☆☆☆☆"}</div>
+<p>${ratings.length} ${ratings.length===1?"отзыв":ratings.length>=2&&ratings.length<=4?"отзыва":"отзывов"}</p>
+</div>
+
+${reviewForm}
+
+<h3>Отзывы покупателей</h3>
+${reviewsHTML}
+
+<hr style="border:0;border-top:1px solid #e7ece9;margin:18px 0">
+
+<h3>Объявления продавца</h3>
 <div class="grid">
 ${items.length?items.map(cardHTML).join(""):"<p>У продавца пока нет активных объявлений.</p>"}
 </div>`;
