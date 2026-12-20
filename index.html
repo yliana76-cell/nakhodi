@@ -54,6 +54,7 @@ button:disabled{opacity:.5}
 .photo-list img{width:85px;height:85px;object-fit:cover;border-radius:8px;flex-shrink:0}
 .message{background:#e9f4ee;padding:10px;border-radius:10px;margin:7px 0;max-width:85%;overflow-wrap:anywhere;white-space:pre-wrap}
 .message.mine{margin-left:auto;background:#d9f0e5}
+@media(min-width:650px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 .password-wrap{position:relative;width:100%}
 .password-wrap input{padding-right:58px}
@@ -69,8 +70,6 @@ background:transparent;
 color:#333;
 font-size:20px;
 }
-
-@media(min-width:650px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 </head>
 
@@ -156,12 +155,10 @@ font-size:20px;
 <div class="panel" id="authPanel">
 <h3>Вход или регистрация</h3>
 <input id="email" type="email" placeholder="Электронная почта">
-
 <div class="password-wrap">
-<input id="password" type="password" placeholder="Пароль">
+<input id="password" type="password" placeholder="Пароль" autocomplete="current-password">
 <button type="button" class="password-eye" onclick="togglePassword()" aria-label="Показать или скрыть пароль">👁</button>
 </div>
-
 <button onclick="signIn()">Войти</button>
 <button class="secondary" onclick="signUp()">Зарегистрироваться</button>
 </div>
@@ -673,51 +670,57 @@ if(!currentChat)return;
 const box=document.getElementById("messages");
 box.innerHTML="<p>Загружаем сообщения...</p>";
 
+try{
 const {data,error}=await db.from("messages")
 .select("*")
 .eq("conversation_id",currentChat.id)
 .order("created_at",{ascending:true});
 
-if(error){
-box.innerHTML=escapeHTML(error.message);
-return;
-}
+if(error)throw error;
 
 box.innerHTML=(data||[]).map(m=>`
-<div class="message ${m.sender_id===currentUser.id?"mine":""}">
+<div class="message ${String(m.sender_id)===String(currentUser.id)?"mine":""}">
 ${escapeHTML(m["тело"]||"")}
 </div>
 `).join("")||"<p>Начни переписку.</p>";
 
 box.scrollTop=box.scrollHeight;
+}catch(error){
+console.error("Ошибка загрузки сообщений:",error);
+box.innerHTML="<p>Не удалось загрузить сообщения: "+escapeHTML(error.message)+"</p>";
+}
 }
 
 async function sendMessage(){
-if(!currentUser||!currentChat)return;
+if(!currentUser||!currentChat){
+notify("Сначала войди в аккаунт и открой чат",true);
+return;
+}
 
 const input=document.getElementById("messageText");
+const button=document.querySelector("#chatWindow button[onclick=\"sendMessage()\"]");
 const message=input.value.trim();
 
 if(!message)return;
+if(button)button.disabled=true;
 
-const button=document.querySelector("#chatWindow button:last-child");
-button.disabled=true;
-
+try{
 const {error}=await db.from("messages").insert({
 conversation_id:currentChat.id,
 sender_id:currentUser.id,
 "тело":message
 });
 
-button.disabled=false;
-
-if(error){
-notify("Ошибка отправки: "+error.message,true);
-return;
-}
+if(error)throw error;
 
 input.value="";
 await loadMessages();
+}catch(error){
+console.error("Ошибка отправки сообщения:",error);
+notify("Не удалось отправить сообщение: "+error.message,true);
+}finally{
+if(button)button.disabled=false;
+}
 }
 
 /* ЗАПУСК */
