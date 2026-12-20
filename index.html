@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -72,8 +73,6 @@ button:disabled{opacity:.5}
 .password-wrap input{padding-right:58px}
 .password-eye{position:absolute;right:5px;top:10px;width:44px;height:42px;padding:6px;margin:0;background:transparent;color:#333;font-size:20px}
 .seller-link{display:inline;padding:0;border:0;background:transparent;color:var(--dark);text-decoration:underline;font-weight:600}
-
-/* ОТЗЫВЫ И РЕЙТИНГ */
 .rating-summary{background:#e8f4ee;border-radius:12px;padding:14px;margin:14px 0}
 .rating-number{font-size:30px;font-weight:bold;color:var(--dark)}
 .rating-stars{color:#f0a500;font-size:21px;letter-spacing:2px}
@@ -261,12 +260,9 @@ function imageOf(item){
 return item.image_url||item.image_urls?.[0]||"";
 }
 
-/* ЗАГРУЗКА ИМЁН ИЗ ТАБЛИЦЫ PROFILES */
 async function enrichListings(items){
 if(!items||!items.length)return [];
-
 const ids=[...new Set(items.map(x=>x.seller_id).filter(Boolean))];
-
 if(!ids.length)return items;
 
 const {data:profiles,error}=await db
@@ -280,7 +276,6 @@ return items;
 }
 
 const names={};
-
 (profiles||[]).forEach(profile=>{
 names[String(profile.id)]=profile.seller_name;
 });
@@ -291,7 +286,6 @@ seller_name:names[String(item.seller_id)]||item.seller_name||"Продавец"
 }));
 }
 
-/* СОЗДАНИЕ И ПРОВЕРКА ПРОФИЛЯ */
 async function ensureSellerProfile(){
 if(!currentUser)return null;
 
@@ -320,10 +314,7 @@ currentUser.email?.split("@")[0]||
 
 const {data:created,error:createError}=await db
 .from("profiles")
-.insert({
-id:currentUser.id,
-seller_name:name
-})
+.insert({id:currentUser.id,seller_name:name})
 .select()
 .single();
 
@@ -331,14 +322,12 @@ if(createError){
 console.error("Не удалось создать профиль:",createError.message);
 return null;
 }
-
 return created;
 }
 
 function cardHTML(item){
 const image=imageOf(item);
 const sellerName=item.seller_name||"Продавец";
-
 return `
 <article class="card">
 <img src="${escapeHTML(image)}" alt="" onerror="this.style.display='none'">
@@ -361,14 +350,10 @@ return `
 async function loadListings(){
 const box=document.getElementById("listings");
 box.innerHTML="<p>Загружаем объявления...</p>";
-
 let query=db.from("listings").select("*").order("created_at",{ascending:false});
-
 if(selectedCategory)query=query.eq("category",selectedCategory);
-
 const term=document.getElementById("search").value.trim();
 if(term)query=query.ilike("title","%"+term+"%");
-
 const {data,error}=await query;
 
 if(error){
@@ -376,19 +361,14 @@ box.innerHTML="";
 notify("Ошибка загрузки объявлений: "+error.message,true);
 return;
 }
-
 allListings=await enrichListings(data||[]);
-
-box.innerHTML=allListings.length
-?allListings.map(cardHTML).join("")
-:"<p>Пока нет объявлений. Будь первым!</p>";
+box.innerHTML=allListings.length?allListings.map(cardHTML).join(""):"<p>Пока нет объявлений. Будь первым!</p>";
 }
 
 function togglePassword(){
 const password=document.getElementById("password");
 const eye=document.querySelector(".password-eye");
 if(!password||!eye)return;
-
 const showing=password.type==="password";
 password.type=showing?"text":"password";
 eye.textContent=showing?"🙈":"👁";
@@ -399,42 +379,32 @@ async function signUp(){
 const email=document.getElementById("email").value.trim();
 const password=document.getElementById("password").value;
 const sellerName=document.getElementById("registerName").value.trim();
-
 if(!email||password.length<6){
 notify("Укажи почту и пароль не короче 6 символов",true);
 return;
 }
-
 if(!sellerName){
 notify("Укажи имя продавца",true);
 return;
 }
-
 const {error}=await db.auth.signUp({
-email,
-password,
-options:{data:{full_name:sellerName}}
+email,password,options:{data:{full_name:sellerName}}
 });
-
 if(error){
 notify(error.message,true);
 return;
 }
-
 notify("Регистрация выполнена. Если потребуется, подтверди почту.");
 }
 
 async function signIn(){
 const email=document.getElementById("email").value.trim();
 const password=document.getElementById("password").value;
-
 const {data,error}=await db.auth.signInWithPassword({email,password});
-
 if(error){
 notify(error.message,true);
 return;
 }
-
 currentUser=data.user;
 updateAuth();
 await ensureSellerProfile();
@@ -444,12 +414,10 @@ await loadListings();
 
 async function signOut(){
 const {error}=await db.auth.signOut();
-
 if(error){
 notify("Не удалось выйти: "+error.message,true);
 return;
 }
-
 currentUser=null;
 currentChat=null;
 allListings=[];
@@ -461,15 +429,9 @@ function updateAuth(){
 document.getElementById("authPanel").classList.toggle("hidden",!!currentUser);
 document.getElementById("userPanel").classList.toggle("hidden",!currentUser);
 document.getElementById("userEmail").textContent=currentUser?.email||"";
-
 const nameInput=document.getElementById("profileSellerName");
-
 if(nameInput&&currentUser){
-nameInput.value=
-currentUser.user_metadata?.full_name||
-currentUser.user_metadata?.name||
-currentUser.email?.split("@")[0]||
-"";
+nameInput.value=currentUser.user_metadata?.full_name||currentUser.user_metadata?.name||currentUser.email?.split("@")[0]||"";
 }else if(nameInput){
 nameInput.value="";
 }
@@ -477,7 +439,6 @@ nameInput.value="";
 
 function getSellerName(){
 const input=document.getElementById("profileSellerName");
-
 return (
 input?.value.trim()||
 currentUser?.user_metadata?.full_name||
@@ -492,68 +453,40 @@ if(!currentUser){
 notify("Сначала войди в аккаунт",true);
 return;
 }
-
 const name=document.getElementById("profileSellerName").value.trim();
-
 if(!name){
 notify("Укажи имя продавца",true);
 return;
 }
-
-const {error:profileError}=await db
-.from("profiles")
-.upsert({
+const {error:profileError}=await db.from("profiles").upsert({
 id:currentUser.id,
 seller_name:name,
 updated_at:new Date().toISOString()
 },{onConflict:"id"});
-
 if(profileError){
 notify("Не удалось сохранить профиль: "+profileError.message,true);
 return;
 }
-
-const {error:authError}=await db.auth.updateUser({
-data:{full_name:name}
-});
-
+const {error:authError}=await db.auth.updateUser({data:{full_name:name}});
 if(authError){
 notify("Имя сохранено в профиле, но не обновлено в аккаунте: "+authError.message,true);
 }
-
-const {error}=await db
-.from("listings")
-.update({seller_name:name})
-.eq("seller_id",currentUser.id);
-
+const {error}=await db.from("listings").update({seller_name:name}).eq("seller_id",currentUser.id);
 if(error){
 notify("Профиль сохранён, но объявления не обновились: "+error.message,true);
 return;
 }
-
-currentUser.user_metadata={
-...(currentUser.user_metadata||{}),
-full_name:name
-};
-
-allListings=allListings.map(item=>
-item.seller_id===currentUser.id
-?{...item,seller_name:name}
-:item
-);
-
+currentUser.user_metadata={...(currentUser.user_metadata||{}),full_name:name};
+allListings=allListings.map(item=>item.seller_id===currentUser.id?{...item,seller_name:name}:item);
 notify("Имя продавца сохранено и обновлено во всех объявлениях.");
-
 await loadListings();
 await loadMyListings();
 }
 
-/* ==============================
-   ОТЗЫВЫ И РЕЙТИНГ ПРОДАВЦА
-============================== */
+/* ОТЗЫВЫ И РЕЙТИНГ ПРОДАВЦА */
 
 function starsHTML(value){
-const rating=Math.round(Number(value)||0);
+const rating=Math.max(0,Math.min(5,Math.round(Number(value)||0)));
 return "★".repeat(rating)+"☆".repeat(5-rating);
 }
 
@@ -567,7 +500,7 @@ return date.toLocaleDateString("ru-RU");
 async function loadSellerReviews(sellerId){
 const {data,error}=await db
 .from("reviews")
-.select("*")
+.select("id,seller_id,buyer_id,rating,comment,created_at")
 .eq("seller_id",sellerId)
 .order("created_at",{ascending:false});
 
@@ -575,7 +508,6 @@ if(error){
 console.error("Ошибка загрузки отзывов:",error.message);
 return {reviews:[],error};
 }
-
 return {reviews:data||[],error:null};
 }
 
@@ -599,12 +531,10 @@ if(!Number.isInteger(rating)||rating<1||rating>5){
 notify("Выбери оценку от 1 до 5 звёзд",true);
 return;
 }
-
 if(!comment){
 notify("Напиши текст отзыва",true);
 return;
 }
-
 if(comment.length>1000){
 notify("Отзыв не должен превышать 1000 символов",true);
 return;
@@ -632,16 +562,19 @@ await openSellerProfile(sellerId,sellerName);
 return;
 }
 
+/* ИСПРАВЛЕНО: используем настоящие имена столбцов БД */
 const reviewData={
 seller_id:sellerId,
 buyer_id:currentUser.id,
-"рейтинг":rating,
-"комментари":comment
+rating:rating,
+comment:comment
 };
 
-const {error}=await db
+const {data:insertedReview,error}=await db
 .from("reviews")
-.insert(reviewData);
+.insert(reviewData)
+.select()
+.single();
 
 if(error)throw error;
 
@@ -650,7 +583,7 @@ await openSellerProfile(sellerId,sellerName);
 
 }catch(error){
 console.error("Ошибка публикации отзыва:",error);
-notify("Не удалось сохранить отзыв: "+error.message,true);
+notify("Не удалось сохранить отзыв: "+(error.message||"Неизвестная ошибка"),true);
 }finally{
 const currentButton=document.getElementById("submitReviewButton");
 if(currentButton){
@@ -665,7 +598,6 @@ if(!sellerId)return;
 
 const overlay=document.getElementById("sellerProfile");
 const box=document.getElementById("sellerProfileContent");
-
 box.innerHTML="<p>Загружаем профиль продавца...</p>";
 overlay.style.display="block";
 
@@ -687,12 +619,7 @@ return;
 }
 
 const items=await enrichListings(data||[]);
-
-const name=
-profile?.seller_name||
-items.find(x=>x.seller_name)?.seller_name||
-sellerName||
-"Продавец";
+const name=profile?.seller_name||items.find(x=>x.seller_name)?.seller_name||sellerName||"Продавец";
 
 allListings=[
 ...allListings.filter(x=>!items.some(y=>Number(y.id)===Number(x.id))),
@@ -702,8 +629,9 @@ allListings=[
 const reviewResult=await loadSellerReviews(sellerId);
 const reviews=reviewResult.reviews;
 
+/* ИСПРАВЛЕНО: читаем rating из таблицы */
 const ratings=reviews
-.map(r=>Number(r["рейтинг"]))
+.map(r=>Number(r.rating))
 .filter(r=>Number.isFinite(r)&&r>=1&&r<=5);
 
 const average=ratings.length
@@ -737,13 +665,14 @@ const reviewForm=currentUser&&String(currentUser.id)!==String(sellerId)
 ?`<div class="review-form"><p>Войди в аккаунт, чтобы оставить отзыв.</p><button onclick="closeSellerProfile();showSection('profile',document.querySelectorAll('.bottom button')[4])">Войти</button></div>`
 :"";
 
+/* ИСПРАВЛЕНО: читаем comment из таблицы */
 const reviewsHTML=reviews.length
 ?reviews.map(review=>{
-const rating=Number(review["рейтинг"])||0;
+const rating=Number(review.rating)||0;
 return `
 <div class="review-card">
 <div class="rating-stars">${starsHTML(rating)}</div>
-<p>${escapeHTML(review["комментари"]||"")}</p>
+<p>${escapeHTML(review.comment||"")}</p>
 <div class="review-date">${formatReviewDate(review.created_at)}</div>
 </div>`;
 }).join("")
@@ -751,20 +680,15 @@ return `
 
 box.innerHTML=`
 <h2>${escapeHTML(name)}</h2>
-
 <div class="rating-summary">
 <div class="rating-number">${average?average.toFixed(1):"—"}</div>
 <div class="rating-stars">${average?starsHTML(average):"☆☆☆☆☆"}</div>
 <p>${ratings.length} ${ratings.length===1?"отзыв":ratings.length>=2&&ratings.length<=4?"отзыва":"отзывов"}</p>
 </div>
-
 ${reviewForm}
-
 <h3>Отзывы покупателей</h3>
 ${reviewsHTML}
-
 <hr style="border:0;border-top:1px solid #e7ece9;margin:18px 0">
-
 <h3>Объявления продавца</h3>
 <div class="grid">
 ${items.length?items.map(cardHTML).join(""):"<p>У продавца пока нет активных объявлений.</p>"}
@@ -777,26 +701,15 @@ document.getElementById("sellerProfile").style.display="none";
 
 async function uploadPhotos(files){
 const urls=[];
-
 for(const file of Array.from(files).slice(0,10)){
-if(file.size>8*1024*1024){
-throw new Error("Каждая фотография должна быть меньше 8 МБ");
-}
-
+if(file.size>8*1024*1024)throw new Error("Каждая фотография должна быть меньше 8 МБ");
 const ext=file.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
 const path=currentUser.id+"/"+Date.now()+"_"+Math.random().toString(36).slice(2)+"."+ext;
-
-const {error}=await db.storage.from(BUCKET).upload(path,file,{
-upsert:false,
-contentType:file.type
-});
-
+const {error}=await db.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type});
 if(error)throw error;
-
 const {data}=db.storage.from(BUCKET).getPublicUrl(path);
 urls.push(data.publicUrl);
 }
-
 return urls;
 }
 
@@ -805,33 +718,22 @@ if(!currentUser){
 notify("Сначала войди в аккаунт",true);
 return;
 }
-
 const {data:item,error}=await db.from("listings")
-.select("*")
-.eq("id",id)
-.eq("seller_id",currentUser.id)
-.single();
-
+.select("*").eq("id",id).eq("seller_id",currentUser.id).single();
 if(error||!item){
 notify("Не удалось открыть объявление для редактирования: "+(error?.message||"нет доступа"),true);
 return;
 }
-
 editingListingId=Number(item.id);
-
 document.getElementById("title").value=item.title||"";
 document.getElementById("description").value=item.description||"";
 document.getElementById("price").value=item.price??"";
 document.getElementById("category").value=item.category||"Другое";
 document.getElementById("city").value=item.city||"";
 document.getElementById("photos").value="";
-
 document.getElementById("publishButton").textContent="Сохранить изменения";
 document.getElementById("cancelEditButton").classList.remove("hidden");
-
-document.getElementById("photoEditHint").textContent=
-"Старые фотографии сохранятся, если новые не выбирать. Если выбрать новые фотографии, они заменят старые.";
-
+document.getElementById("photoEditHint").textContent="Старые фотографии сохранятся, если новые не выбирать. Если выбрать новые фотографии, они заменят старые.";
 closeDetail();
 showSection("sell",document.querySelectorAll(".bottom button")[2]);
 window.scrollTo({top:0,behavior:"smooth"});
@@ -839,16 +741,11 @@ window.scrollTo({top:0,behavior:"smooth"});
 
 function cancelEditListing(){
 editingListingId=null;
-
-["title","description","price","city","photos"].forEach(id=>{
-document.getElementById(id).value="";
-});
-
+["title","description","price","city","photos"].forEach(id=>document.getElementById(id).value="");
 document.getElementById("category").value="Электроника";
 document.getElementById("publishButton").textContent="Опубликовать объявление";
 document.getElementById("cancelEditButton").classList.add("hidden");
-document.getElementById("photoEditHint").textContent=
-"При редактировании старые фотографии сохраняются, если новые не выбирать. Если выбрать новые — они заменят старые.";
+document.getElementById("photoEditHint").textContent="При редактировании старые фотографии сохраняются, если новые не выбирать. Если выбрать новые — они заменят старые.";
 }
 
 async function publishListing(){
@@ -857,111 +754,58 @@ notify("Сначала войди в аккаунт",true);
 showSection("profile",document.querySelectorAll(".bottom button")[4]);
 return;
 }
-
 const title=document.getElementById("title").value.trim();
 const description=document.getElementById("description").value.trim();
 const price=Number(document.getElementById("price").value);
 const category=document.getElementById("category").value;
 const city=document.getElementById("city").value.trim();
 const files=document.getElementById("photos").files;
-
 if(!title||!description||!city||!Number.isFinite(price)||price<0){
 notify("Заполни название, описание, цену и город",true);
 return;
 }
-
 const button=document.getElementById("publishButton");
 button.disabled=true;
 button.textContent=editingListingId?"Сохраняем...":"Публикуем...";
-
 try{
 let result;
-
 if(editingListingId){
-const {data:existing,error:loadError}=await db
-.from("listings")
-.select("image_url,image_urls")
-.eq("id",editingListingId)
-.eq("seller_id",currentUser.id)
-.single();
-
+const {data:existing,error:loadError}=await db.from("listings")
+.select("image_url,image_urls").eq("id",editingListingId).eq("seller_id",currentUser.id).single();
 if(loadError)throw loadError;
-
 let urls=existing.image_urls;
-
 if(typeof urls==="string"&&urls.trim()){
-try{urls=JSON.parse(urls);}
-catch(e){urls=urls.split(",").map(x=>x.trim()).filter(Boolean);}
+try{urls=JSON.parse(urls);}catch(e){urls=urls.split(",").map(x=>x.trim()).filter(Boolean);}
 }
-
-if(!Array.isArray(urls)){
-urls=existing.image_url?[existing.image_url]:[];
-}
-
+if(!Array.isArray(urls))urls=existing.image_url?[existing.image_url]:[];
 if(files.length)urls=await uploadPhotos(files);
-
-result=await db.from("listings")
-.update({
-title,
-description,
-price,
-category,
-city,
-seller_name:getSellerName(),
-image_url:urls[0]||null,
-image_urls:urls
-})
-.eq("id",editingListingId)
-.eq("seller_id",currentUser.id);
-
+result=await db.from("listings").update({
+title,description,price,category,city,seller_name:getSellerName(),
+image_url:urls[0]||null,image_urls:urls
+}).eq("id",editingListingId).eq("seller_id",currentUser.id);
 if(result.error)throw result.error;
-
 editingListingId=null;
-
-["title","description","price","city","photos"].forEach(id=>{
-document.getElementById(id).value="";
-});
-
+["title","description","price","city","photos"].forEach(id=>document.getElementById(id).value="");
 document.getElementById("category").value="Электроника";
 document.getElementById("cancelEditButton").classList.add("hidden");
-
-document.getElementById("photoEditHint").textContent=
-"При редактировании старые фотографии сохраняются, если новые не выбирать. Если выбрать новые — они заменят старые.";
-
+document.getElementById("photoEditHint").textContent="При редактировании старые фотографии сохраняются, если новые не выбирать. Если выбрать новые — они заменят старые.";
 notify("Изменения объявления сохранены!");
 document.getElementById("publishButton").textContent="Опубликовать объявление";
-
 showSection("home",document.querySelectorAll(".bottom button")[0]);
 await loadListings();
 await loadMyListings();
-
 }else{
 const urls=await uploadPhotos(files);
-
 result=await db.from("listings").insert({
-seller_id:currentUser.id,
-title,
-description,
-price,
-category,
-city,
-seller_name:getSellerName(),
-image_url:urls[0]||null,
-image_urls:urls,
-status:"active"
+seller_id:currentUser.id,title,description,price,category,city,
+seller_name:getSellerName(),image_url:urls[0]||null,image_urls:urls,status:"active"
 });
-
 if(result.error)throw result.error;
-
-["title","description","price","city","photos"].forEach(id=>{
-document.getElementById(id).value="";
-});
-
+["title","description","price","city","photos"].forEach(id=>document.getElementById(id).value="");
 notify("Объявление опубликовано!");
 showSection("home",document.querySelectorAll(".bottom button")[0]);
 await loadListings();
 }
-
 }catch(e){
 notify((editingListingId?"Не удалось сохранить изменения: ":"Не удалось опубликовать: ")+e.message,true);
 }finally{
@@ -972,79 +816,48 @@ if(!editingListingId)button.textContent="Опубликовать объявле
 
 async function openDetail(id){
 const item=allListings.find(x=>Number(x.id)===Number(id));
-
 if(!item)return;
-
 currentListing=item;
-
 let photos=[];
-
 if(Array.isArray(item.image_urls)){
 photos=item.image_urls;
 }else if(typeof item.image_urls==="string"&&item.image_urls.trim()){
-try{
-const parsed=JSON.parse(item.image_urls);
-if(Array.isArray(parsed))photos=parsed;
-}catch(e){
-photos=item.image_urls.split(",").map(x=>x.trim()).filter(Boolean);
+try{const parsed=JSON.parse(item.image_urls);if(Array.isArray(parsed))photos=parsed;}
+catch(e){photos=item.image_urls.split(",").map(x=>x.trim()).filter(Boolean);}
 }
-}
-
 if(!photos.length&&item.image_url)photos=[item.image_url];
-
 detailPhotos=photos.filter(Boolean);
 currentPhotoIndex=0;
-
 const sellerName=item.seller_name||"Продавец";
-
 document.getElementById("detailContent").innerHTML=`
 <h2>${escapeHTML(item.title)}</h2>
-
 ${detailPhotos.length?`
 <div class="detail-gallery" id="detailGallery">
 <img id="detailMainImage" src="${escapeHTML(detailPhotos[0])}" alt="Фотография объявления" onclick="openPhotoViewer()">
 ${detailPhotos.length>1?`
 <button class="gallery-arrow prev" onclick="stepDetailPhoto(-1)" aria-label="Предыдущее фото">‹</button>
 <button class="gallery-arrow next" onclick="stepDetailPhoto(1)" aria-label="Следующее фото">›</button>
-<div class="gallery-counter" id="galleryCounter">1 / ${detailPhotos.length}</div>
-`:""}
+<div class="gallery-counter" id="galleryCounter">1 / ${detailPhotos.length}</div>`:""}
 </div>
 ${detailPhotos.length>1?`
 <div class="photo-list" id="detailThumbs">
-${detailPhotos.map((p,i)=>`
-<button class="photo-thumb ${i===0?"active":""}" onclick="setDetailPhoto(${i})" aria-label="Фото ${i+1}">
-<img src="${escapeHTML(p)}" alt="">
-</button>`).join("")}
-</div>
-`:""}
+${detailPhotos.map((p,i)=>`<button class="photo-thumb ${i===0?"active":""}" onclick="setDetailPhoto(${i})" aria-label="Фото ${i+1}"><img src="${escapeHTML(p)}" alt=""></button>`).join("")}
+</div>`:""}
 `:'<div class="detail-gallery"><p class="muted">Фотографии не добавлены</p></div>'}
-
 <h2 class="price">${Number(item.price||0).toLocaleString("ru-RU")} ₽</h2>
 <p>${escapeHTML(item.description)}</p>
 <p>Категория: ${escapeHTML(item.category)}</p>
 <p>Город: ${escapeHTML(item.city)}</p>
-
-<p>Продавец:
-<button class="seller-link" onclick="openSellerProfile('${escapeHTML(item.seller_id||"")}','${escapeHTML(sellerName)}')">${escapeHTML(sellerName)}</button>
-</p>
-
+<p>Продавец: <button class="seller-link" onclick="openSellerProfile('${escapeHTML(item.seller_id||"")}','${escapeHTML(sellerName)}')">${escapeHTML(sellerName)}</button></p>
 <button onclick="startChat(${Number(item.id)})">Написать продавцу</button>
-
 ${currentUser&&item.seller_id===currentUser.id?`
 <button onclick="startEditListing(${Number(item.id)})">Редактировать</button>
-<button class="danger" onclick="deleteListing(${Number(item.id)})">Удалить объявление</button>
-`:""}
+<button class="danger" onclick="deleteListing(${Number(item.id)})">Удалить объявление</button>`:""}
 `;
-
 document.getElementById("detail").style.display="block";
-
 const gallery=document.getElementById("detailGallery");
-
 if(gallery){
-gallery.addEventListener("touchstart",e=>{
-galleryTouchStartX=e.changedTouches[0].clientX;
-},{passive:true});
-
+gallery.addEventListener("touchstart",e=>{galleryTouchStartX=e.changedTouches[0].clientX;},{passive:true});
 gallery.addEventListener("touchend",e=>{
 const dx=e.changedTouches[0].clientX-galleryTouchStartX;
 if(Math.abs(dx)>40&&detailPhotos.length>1)stepDetailPhoto(dx<0?1:-1);
@@ -1054,21 +867,13 @@ if(Math.abs(dx)>40&&detailPhotos.length>1)stepDetailPhoto(dx<0?1:-1);
 
 function setDetailPhoto(index){
 if(!detailPhotos.length)return;
-
 currentPhotoIndex=(index+detailPhotos.length)%detailPhotos.length;
-
 const image=document.getElementById("detailMainImage");
 if(image)image.src=detailPhotos[currentPhotoIndex];
-
 const counter=document.getElementById("galleryCounter");
 if(counter)counter.textContent=(currentPhotoIndex+1)+" / "+detailPhotos.length;
-
-document.querySelectorAll(".photo-thumb").forEach((thumb,i)=>{
-thumb.classList.toggle("active",i===currentPhotoIndex);
-});
-
+document.querySelectorAll(".photo-thumb").forEach((thumb,i)=>thumb.classList.toggle("active",i===currentPhotoIndex));
 const viewer=document.getElementById("photoViewer");
-
 if(viewer.classList.contains("show")){
 document.getElementById("viewerImage").src=detailPhotos[currentPhotoIndex];
 document.getElementById("viewerCounter").textContent=(currentPhotoIndex+1)+" / "+detailPhotos.length;
@@ -1082,13 +887,10 @@ setDetailPhoto(currentPhotoIndex+direction);
 
 function openPhotoViewer(){
 if(!detailPhotos.length)return;
-
 const viewer=document.getElementById("photoViewer");
 viewer.classList.add("show");
-
 document.getElementById("viewerImage").src=detailPhotos[currentPhotoIndex];
 document.getElementById("viewerCounter").textContent=(currentPhotoIndex+1)+" / "+detailPhotos.length;
-
 document.getElementById("viewerPrev").style.display=detailPhotos.length>1?"flex":"none";
 document.getElementById("viewerNext").style.display=detailPhotos.length>1?"flex":"none";
 }
@@ -1096,7 +898,6 @@ document.getElementById("viewerNext").style.display=detailPhotos.length>1?"flex"
 function closePhotoViewer(){
 document.getElementById("photoViewer").classList.remove("show");
 }
-
 function closeDetail(){
 document.getElementById("detail").style.display="none";
 }
@@ -1106,27 +907,15 @@ if(!currentUser){
 notify("Войди, чтобы сохранять избранное",true);
 return;
 }
-
-const {data,error}=await db.from("favorites")
-.select("id")
-.eq("user_id",currentUser.id)
-.eq("listing_id",id)
-.maybeSingle();
-
-if(error){
-notify(error.message,true);
-return;
-}
-
+const {data,error}=await db.from("favorites").select("id")
+.eq("user_id",currentUser.id).eq("listing_id",id).maybeSingle();
+if(error){notify(error.message,true);return;}
 if(data){
 const result=await db.from("favorites").delete().eq("id",data.id);
 if(result.error){notify(result.error.message,true);return;}
 notify("Удалено из избранного");
 }else{
-const result=await db.from("favorites").insert({
-user_id:currentUser.id,
-listing_id:id
-});
+const result=await db.from("favorites").insert({user_id:currentUser.id,listing_id:id});
 if(result.error){notify(result.error.message,true);return;}
 notify("Добавлено в избранное");
 }
@@ -1134,87 +923,41 @@ notify("Добавлено в избранное");
 
 async function loadFavorites(){
 const box=document.getElementById("favoriteList");
-
 if(!currentUser){
 box.innerHTML="<p>Войди, чтобы увидеть избранное.</p>";
 return;
 }
-
-const {data,error}=await db.from("favorites")
-.select("listing_id")
-.eq("user_id",currentUser.id);
-
-if(error){
-box.innerHTML=escapeHTML(error.message);
-return;
-}
-
+const {data,error}=await db.from("favorites").select("listing_id").eq("user_id",currentUser.id);
+if(error){box.innerHTML=escapeHTML(error.message);return;}
 const ids=(data||[]).map(x=>x.listing_id);
-
-if(!ids.length){
-box.innerHTML="<p>Пока ничего не добавлено.</p>";
-return;
-}
-
-const {data:items,error:e}=await db.from("listings")
-.select("*")
-.in("id",ids);
-
-if(e){
-box.innerHTML=escapeHTML(e.message);
-return;
-}
-
+if(!ids.length){box.innerHTML="<p>Пока ничего не добавлено.</p>";return;}
+const {data:items,error:e}=await db.from("listings").select("*").in("id",ids);
+if(e){box.innerHTML=escapeHTML(e.message);return;}
 const enriched=await enrichListings(items||[]);
-
-box.innerHTML=enriched.length
-?enriched.map(cardHTML).join("")
-:"<p>Пока ничего не добавлено.</p>";
+box.innerHTML=enriched.length?enriched.map(cardHTML).join(""):"<p>Пока ничего не добавлено.</p>";
 }
 
 async function loadMyListings(){
 if(!currentUser)return;
-
-const {data,error}=await db.from("listings")
-.select("*")
-.eq("seller_id",currentUser.id)
-.order("created_at",{ascending:false});
-
+const {data,error}=await db.from("listings").select("*")
+.eq("seller_id",currentUser.id).order("created_at",{ascending:false});
 const box=document.getElementById("myListings");
-
-if(error){
-box.innerHTML=escapeHTML(error.message);
-return;
-}
-
+if(error){box.innerHTML=escapeHTML(error.message);return;}
 const items=await enrichListings(data||[]);
-
 box.innerHTML=items.length?items.map(item=>
 cardHTML(item)+`
 <div class="card-actions">
 <button onclick="startEditListing(${Number(item.id)})">Редактировать</button>
 <button class="danger" onclick="deleteListing(${Number(item.id)})">Удалить</button>
-</div>
-`
-).join(""):"<p>У тебя пока нет объявлений.</p>";
+</div>`).join(""):"<p>У тебя пока нет объявлений.</p>";
 }
 
 async function deleteListing(id){
 if(!currentUser||!confirm("Удалить это объявление?"))return;
-
-const {error}=await db.from("listings")
-.delete()
-.eq("id",id)
-.eq("seller_id",currentUser.id);
-
-if(error){
-notify(error.message,true);
-return;
-}
-
+const {error}=await db.from("listings").delete().eq("id",id).eq("seller_id",currentUser.id);
+if(error){notify(error.message,true);return;}
 closeDetail();
 notify("Объявление удалено.");
-
 await loadListings();
 await loadMyListings();
 }
@@ -1227,53 +970,28 @@ closeDetail();
 showSection("profile",document.querySelectorAll(".bottom button")[4]);
 return;
 }
-
 const item=allListings.find(x=>Number(x.id)===Number(listingId));
-
 if(!item||item.seller_id===currentUser.id){
 notify("Нельзя написать самому себе",true);
 return;
 }
-
-const {data:existing,error}=await db.from("conversations")
-.select("*")
-.eq("listing_id",listingId)
-.eq("buyer_id",currentUser.id)
-.eq("seller_id",item.seller_id)
-.maybeSingle();
-
-if(error){
-notify("Ошибка поиска чата: "+error.message,true);
-return;
-}
-
+const {data:existing,error}=await db.from("conversations").select("*")
+.eq("listing_id",listingId).eq("buyer_id",currentUser.id)
+.eq("seller_id",item.seller_id).maybeSingle();
+if(error){notify("Ошибка поиска чата: "+error.message,true);return;}
 let conversation=existing;
-
 if(!conversation){
-const {data,error:e}=await db.from("conversations")
-.insert({
-listing_id:listingId,
-buyer_id:currentUser.id,
-seller_id:item.seller_id
-})
-.select().single();
-
-if(e){
-notify("Не удалось создать чат: "+e.message,true);
-return;
-}
-
+const {data,error:e}=await db.from("conversations").insert({
+listing_id:listingId,buyer_id:currentUser.id,seller_id:item.seller_id
+}).select().single();
+if(e){notify("Не удалось создать чат: "+e.message,true);return;}
 conversation=data;
 }
-
 currentChat=conversation;
 closeDetail();
-
 showSection("chats",document.querySelectorAll(".bottom button")[3]);
-
 document.getElementById("chatList").classList.add("hidden");
 document.getElementById("chatWindow").classList.remove("hidden");
-
 await showChatTitle();
 await loadMessages();
 }
@@ -1283,82 +1001,45 @@ if(!currentUser){
 document.getElementById("chatList").innerHTML="<p>Войди, чтобы открыть чаты.</p>";
 return;
 }
-
 document.getElementById("chatWindow").classList.add("hidden");
 document.getElementById("chatList").classList.remove("hidden");
-
 const box=document.getElementById("chatList");
 box.innerHTML="<p>Загружаем чаты...</p>";
-
-const {data,error}=await db.from("conversations")
-.select("*")
+const {data,error}=await db.from("conversations").select("*")
 .or(`buyer_id.eq.${currentUser.id},seller_id.eq.${currentUser.id}`)
 .order("created_at",{ascending:false});
-
-if(error){
-box.innerHTML=escapeHTML(error.message);
-return;
-}
-
-if(!data?.length){
-box.innerHTML="<p>Пока нет переписок.</p>";
-return;
-}
-
+if(error){box.innerHTML=escapeHTML(error.message);return;}
+if(!data?.length){box.innerHTML="<p>Пока нет переписок.</p>";return;}
 const listingIds=[...new Set(data.map(c=>c.listing_id).filter(Boolean))];
 let listingsById={};
-
 if(listingIds.length){
 const {data:listings,error:listingError}=await db.from("listings")
-.select("id,title")
-.in("id",listingIds);
-
-if(!listingError){
-(listings||[]).forEach(item=>{
-listingsById[String(item.id)]=item.title;
-});
+.select("id,title").in("id",listingIds);
+if(!listingError)(listings||[]).forEach(item=>{listingsById[String(item.id)]=item.title;});
 }
-}
-
 box.innerHTML=data.map(c=>`
 <div class="panel">
 <b>${escapeHTML(listingsById[String(c.listing_id)]||"Объявление")}</b>
 <p class="muted">${c.buyer_id===currentUser.id?"Ты покупатель":"Ты продавец"}</p>
 <button onclick="openChat('${escapeHTML(c.id)}')">Открыть чат</button>
-</div>
-`).join("");
+</div>`).join("");
 }
 
 async function openChat(id){
-const {data,error}=await db.from("conversations")
-.select("*")
-.eq("id",id)
-.single();
-
-if(error){
-notify("Не удалось открыть чат: "+error.message,true);
-return;
-}
-
+const {data,error}=await db.from("conversations").select("*").eq("id",id).single();
+if(error){notify("Не удалось открыть чат: "+error.message,true);return;}
 currentChat=data;
-
 document.getElementById("chatList").classList.add("hidden");
 document.getElementById("chatWindow").classList.remove("hidden");
-
 await showChatTitle();
 await loadMessages();
 }
 
 async function showChatTitle(){
 if(!currentChat)return;
-
-const {data}=await db.from("listings")
-.select("title")
-.eq("id",currentChat.listing_id)
-.maybeSingle();
-
-document.getElementById("chatTitle").innerHTML=
-`<h3>${escapeHTML(data?.title||"Переписка")}</h3>`;
+const {data}=await db.from("listings").select("title")
+.eq("id",currentChat.listing_id).maybeSingle();
+document.getElementById("chatTitle").innerHTML=`<h3>${escapeHTML(data?.title||"Переписка")}</h3>`;
 }
 
 function closeChat(){
@@ -1371,24 +1052,16 @@ document.getElementById("messageText").value="";
 
 async function loadMessages(){
 if(!currentChat)return;
-
 const box=document.getElementById("messages");
 box.innerHTML="<p>Загружаем сообщения...</p>";
-
 try{
-const {data,error}=await db.from("messages")
-.select("*")
-.eq("conversation_id",currentChat.id)
-.order("created_at",{ascending:true});
-
+const {data,error}=await db.from("messages").select("*")
+.eq("conversation_id",currentChat.id).order("created_at",{ascending:true});
 if(error)throw error;
-
 box.innerHTML=(data||[]).map(m=>`
 <div class="message ${String(m.sender_id)===String(currentUser.id)?"mine":""}">${escapeHTML(m.body||"")}</div>
 `).join("")||"<p>Начни переписку.</p>";
-
 box.scrollTop=box.scrollHeight;
-
 }catch(error){
 console.error("Ошибка загрузки сообщений:",error);
 box.innerHTML="<p>Не удалось загрузить сообщения: "+escapeHTML(error.message)+"</p>";
@@ -1400,27 +1073,18 @@ if(!currentUser||!currentChat){
 notify("Сначала войди в аккаунт и открой чат",true);
 return;
 }
-
 const input=document.getElementById("messageText");
 const button=document.querySelector("#chatWindow button[onclick=\"sendMessage()\"]");
 const message=input.value.trim();
-
 if(!message)return;
-
 if(button)button.disabled=true;
-
 try{
 const {error}=await db.from("messages").insert({
-conversation_id:currentChat.id,
-sender_id:currentUser.id,
-body:message
+conversation_id:currentChat.id,sender_id:currentUser.id,body:message
 });
-
 if(error)throw error;
-
 input.value="";
 await loadMessages();
-
 }catch(error){
 console.error("Ошибка отправки сообщения:",error);
 notify("Не удалось отправить сообщение: "+error.message,true);
@@ -1431,18 +1095,14 @@ if(button)button.disabled=false;
 
 /* Управление просмотром фотографий */
 let viewerTouchStartX=0;
-
 const photoViewer=document.getElementById("photoViewer");
-
 photoViewer.addEventListener("touchstart",e=>{
 viewerTouchStartX=e.changedTouches[0].clientX;
 },{passive:true});
-
 photoViewer.addEventListener("touchend",e=>{
 const dx=e.changedTouches[0].clientX-viewerTouchStartX;
 if(Math.abs(dx)>40&&detailPhotos.length>1)stepDetailPhoto(dx<0?1:-1);
 },{passive:true});
-
 document.addEventListener("keydown",e=>{
 if(!photoViewer.classList.contains("show"))return;
 if(e.key==="Escape")closePhotoViewer();
@@ -1453,32 +1113,20 @@ if(e.key==="ArrowLeft")stepDetailPhoto(-1);
 /* ЗАПУСК */
 async function initialize(){
 const {data,error}=await db.auth.getSession();
-
 if(error){
 notify(error.message,true);
 return;
 }
-
 currentUser=data.session?.user||null;
-
 updateAuth();
-
-if(currentUser){
-await ensureSellerProfile();
-}
-
+if(currentUser)await ensureSellerProfile();
 await loadListings();
 }
-
 db.auth.onAuthStateChange((_event,session)=>{
 currentUser=session?.user||null;
 updateAuth();
-
-if(currentUser){
-setTimeout(()=>ensureSellerProfile(),0);
-}
+if(currentUser)setTimeout(()=>ensureSellerProfile(),0);
 });
-
 initialize();
 </script>
 </body>
