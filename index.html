@@ -141,6 +141,8 @@ button:disabled{opacity:.5}
 <h2>Профиль</h2>
 <div class="panel" id="authPanel">
 <h3>Вход или регистрация</h3>
+<label>Имя продавца (для регистрации)</label>
+<input id="registerName" placeholder="Как тебя будут видеть покупатели">
 <input id="email" type="email" placeholder="Электронная почта">
 <div class="password-wrap">
 <input id="password" type="password" placeholder="Пароль" autocomplete="current-password">
@@ -151,6 +153,9 @@ button:disabled{opacity:.5}
 </div>
 <div class="panel hidden" id="userPanel">
 <p id="userEmail"></p>
+<label>Имя продавца</label>
+<input id="profileSellerName" placeholder="Имя, которое увидят покупатели">
+<button class="secondary" onclick="saveSellerName()">Сохранить имя</button>
 <button class="secondary" onclick="loadMyListings()">Мои объявления</button>
 <button class="danger" onclick="signOut()">Выйти</button>
 </div>
@@ -168,6 +173,12 @@ button:disabled{opacity:.5}
 <div class="panel">
 <button class="secondary" onclick="closeDetail()">← Назад</button>
 <div id="detailContent"></div>
+</div>
+</div>
+<div id="sellerProfile" style="display:none;position:fixed;inset:0;z-index:30;background:#0008;overflow:auto;padding:15px">
+<div class="panel" style="max-width:700px;margin:10px auto;padding:18px">
+<button class="secondary" onclick="closeSellerProfile()">← Назад</button>
+<div id="sellerProfileContent"></div>
 </div>
 </div>
 <div id="photoViewer" aria-label="Просмотр фотографий">
@@ -235,6 +246,7 @@ return `
 <h3>${escapeHTML(item.title)}</h3>
 <div class="price">${Number(item.price||0).toLocaleString("ru-RU")} ₽</div>
 <div class="muted">${escapeHTML(item.city||"")}</div>
+<div class="muted">Продавец: ${escapeHTML(item.seller_name||"Продавец")}</div>
 <div class="card-actions">
 <button onclick="openDetail(${Number(item.id)})">Открыть</button>
 <button class="secondary" onclick="toggleFavorite(${Number(item.id)})">♡</button>
@@ -273,11 +285,16 @@ eye.setAttribute("aria-label",showing?"Скрыть пароль":"Показа�
 async function signUp(){
 const email=document.getElementById("email").value.trim();
 const password=document.getElementById("password").value;
+const sellerName=document.getElementById("registerName").value.trim();
 if(!email||password.length<6){
 notify("Укажи почту и пароль не короче 6 символов",true);
 return;
 }
-const {error}=await db.auth.signUp({email,password});
+if(!sellerName){
+notify("Укажи имя продавца",true);
+return;
+}
+const {error}=await db.auth.signUp({email,password,options:{data:{full_name:sellerName}}});
 if(error){notify(error.message,true);return;}
 notify("Регистрация выполнена. Если потребуется, подтверди почту.");
 }
@@ -304,6 +321,46 @@ function updateAuth(){
 document.getElementById("authPanel").classList.toggle("hidden",!!currentUser);
 document.getElementById("userPanel").classList.toggle("hidden",!currentUser);
 document.getElementById("userEmail").textContent=currentUser?.email||"";
+const nameInput=document.getElementById("profileSellerName");
+if(nameInput&&currentUser&&!nameInput.value)nameInput.value=currentUser.user_metadata?.full_name||currentUser.user_metadata?.name||currentUser.email?.split("@")[0]||"";
+}
+
+function getSellerName(){
+const input=document.getElementById("profileSellerName");
+return (input?.value||currentUser?.user_metadata?.full_name||currentUser?.user_metadata?.name||currentUser?.email?.split("@")[0]||"Продавец").trim();
+}
+
+async function saveSellerName(){
+if(!currentUser){notify("Сначала войди в аккаунт",true);return;}
+const name=document.getElementById("profileSellerName").value.trim();
+if(!name){notify("Укажи имя продавца",true);return;}
+const {error:authError}=await db.auth.updateUser({data:{full_name:name}});
+if(authError){notify("Не удалось сохранить имя: "+authError.message,true);return;}
+currentUser.user_metadata={...(currentUser.user_metadata||{}),full_name:name};
+const {error}=await db.from("listings").update({seller_name:name}).eq("seller_id",currentUser.id);
+if(error){notify("Имя сохранено в профиле, но не удалось обновить объявления: "+error.message,true);return;}
+allListings=allListings.map(item=>item.seller_id===currentUser.id?{...item,seller_name:name}:item);
+notify("Имя продавца сохранено.");
+await loadListings();
+await loadMyListings();
+}
+
+async function openSellerProfile(sellerId,sellerName){
+if(!sellerId)return;
+const overlay=document.getElementById("sellerProfile");
+const box=document.getElementById("sellerProfileContent");
+box.innerHTML="<p>Загружаем объявления продавца...</p>";
+overlay.style.display="block";
+const {data,error}=await db.from("listings").select("*").eq("seller_id",sellerId).order("created_at",{ascending:false});
+if(error){box.innerHTML="<p>Не удалось загрузить профиль: "+escapeHTML(error.message)+"</p>";return;}
+const items=data||[];
+const name=items.find(x=>x.seller_name)?.seller_name||sellerName||"Продавец";
+allListings=[...allListings.filter(x=>!items.some(y=>Number(y.id)===Number(x.id))),...items];
+box.innerHTML=`<h2>${escapeHTML(name)}</h2><p class="muted">Объявления продавца</p><div class="grid">${items.length?items.map(cardHTML).join(""):"<p>У продавца пока нет активных объявлений.</p>"}</div>`;
+}
+
+function closeSellerProfile(){
+document.getElementById("sellerProfile").style.display="none";
 }
 
 async function uploadPhotos(files){
@@ -395,7 +452,7 @@ try{urls=JSON.parse(urls);}catch(e){urls=urls.split(",").map(x=>x.trim()).filter
 if(!Array.isArray(urls))urls=existing.image_url?[existing.image_url]:[];
 if(files.length)urls=await uploadPhotos(files);
 result=await db.from("listings")
-.update({title,description,price,category,city,image_url:urls[0]||null,image_urls:urls})
+.update({title,description,price,category,city,seller_name:getSellerName(),image_url:urls[0]||null,image_urls:urls})
 .eq("id",editingListingId)
 .eq("seller_id",currentUser.id);
 if(result.error)throw result.error;
@@ -415,7 +472,7 @@ await loadMyListings();
 const urls=await uploadPhotos(files);
 result=await db.from("listings").insert({
 seller_id:currentUser.id,title,description,price,category,city,
-image_url:urls[0]||null,image_urls:urls,status:"active"
+seller_name:getSellerName(),image_url:urls[0]||null,image_urls:urls,status:"active"
 });
 if(result.error)throw result.error;
 ["title","description","price","city","photos"].forEach(id=>{
@@ -472,6 +529,7 @@ ${detailPhotos.map((p,i)=>`<button class="photo-thumb ${i===0?"active":""}" oncl
 <p>${escapeHTML(item.description)}</p>
 <p>Категория: ${escapeHTML(item.category)}</p>
 <p>Город: ${escapeHTML(item.city)}</p>
+<p>Продавец: <button class="secondary" onclick="openSellerProfile('${escapeHTML(item.seller_id)}','${escapeHTML(item.seller_name||"Продавец")}')">${escapeHTML(item.seller_name||"Продавец")}</button></p>
 <button onclick="startChat(${Number(item.id)})">Написать продавцу</button>
 ${currentUser&&item.seller_id===currentUser.id?`<button onclick="startEditListing(${Number(item.id)})">Редактировать</button><button class="danger" onclick="deleteListing(${Number(item.id)})">Удалить объявление</button>`:""}
 `;
