@@ -30,8 +30,6 @@ button:disabled{opacity:.5}
 .search input{margin:0}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .card{background:white;border-radius:14px;overflow:hidden;box-shadow:0 2px 8px #0000000a}
-
-/* Галерея фотографий в карточке объявления */
 .card-gallery{position:relative;width:100%;height:155px;overflow:hidden;background:#e8eeea}
 .card-gallery-track{
 display:flex;
@@ -43,6 +41,7 @@ scroll-snap-type:x mandatory;
 -webkit-overflow-scrolling:touch;
 scrollbar-width:none;
 overscroll-behavior-x:contain;
+touch-action:pan-y;
 }
 .card-gallery-track::-webkit-scrollbar{display:none}
 .card-gallery-track img{
@@ -53,6 +52,7 @@ flex:0 0 100%;
 object-fit:cover;
 background:#e8eeea;
 scroll-snap-align:start;
+pointer-events:none;
 }
 .card-gallery-counter{
 position:absolute;
@@ -82,7 +82,7 @@ pointer-events:none;
 #detail{position:fixed;inset:0;background:#0008;z-index:20;display:none;overflow:auto;padding:15px}
 #detail .panel{max-width:600px;margin:10px auto;padding:18px}
 .detail-gallery{position:relative;width:100%;height:min(62vh,430px);min-height:230px;background:#f0f3f1;border-radius:13px;overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:pan-y}
-.detail-gallery>img{display:block;width:100%;height:100%;max-height:none;object-fit:contain;cursor:zoom-in;user-select:none;-webkit-user-drag:none}
+.detail-gallery>img{display:block;width:100%;height:100%;max-height:none;object-fit:contain;cursor:zoom-in;user-select:none;-webkit-user-drag:none;pointer-events:none}
 .gallery-arrow{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:48px;padding:0;border-radius:10px;background:#0008;color:#fff;font-size:28px;display:flex;align-items:center;justify-content:center}
 .gallery-arrow.prev{left:8px}
 .gallery-arrow.next{right:8px}
@@ -93,7 +93,7 @@ pointer-events:none;
 .photo-thumb img{display:block;width:100%;height:100%;object-fit:cover}
 #photoViewer{position:fixed;inset:0;z-index:60;background:#080a09;display:none;align-items:center;justify-content:center;padding:58px 12px 48px;touch-action:pan-y}
 #photoViewer.show{display:flex}
-#photoViewer img{display:block;max-width:100%;max-height:calc(100dvh - 120px);object-fit:contain;user-select:none;-webkit-user-drag:none}
+#photoViewer img{display:block;max-width:100%;max-height:calc(100dvh - 120px);object-fit:contain;user-select:none;-webkit-user-drag:none;pointer-events:none}
 .viewer-close{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;width:44px;height:44px;padding:0;border-radius:50%;background:#ffffff24;color:#fff;font-size:28px}
 .viewer-arrow{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:54px;padding:0;border-radius:10px;background:#ffffff24;color:#fff;font-size:30px}
 .viewer-arrow.prev{left:10px}
@@ -248,7 +248,7 @@ pointer-events:none;
 
 <script>
 const SUPABASE_URL = "https://tvjwsvhwuevigimqkylj.supabase.co";
-const SUPABASE_KEY = "sb_publishable_Xfqvq6n7vMhflFFxWF4rGg_sOgVuGvi";
+const SUPABASE_KEY = "sb_publishable_XF<SECRET>";
 const BUCKET = "product-photos";
 const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
@@ -260,13 +260,16 @@ let currentListing=null;
 let editingListingId=null;
 let detailPhotos=[];
 let currentPhotoIndex=0;
-let galleryTouchStartX=0;
-let galleryTouchStartY=0;
+
+/* Состояние свайпа */
+let swipeStartX=0;
+let swipeStartY=0;
+let activeSwipeElement=null;
+let swipeKind="";
 
 /* Единая функция получения всех фотографий объявления */
 function photosOf(item){
 let photos=[];
-
 if(Array.isArray(item?.image_urls)){
 photos=item.image_urls;
 }else if(typeof item?.image_urls==="string"&&item.image_urls.trim()){
@@ -278,11 +281,9 @@ else photos=[];
 photos=item.image_urls.split(",").map(x=>x.trim()).filter(Boolean);
 }
 }
-
 if(!photos.length&&item?.image_url){
 photos=[item.image_url];
 }
-
 return photos.filter(Boolean);
 }
 
@@ -323,62 +324,37 @@ return photos[0]||"";
 /* Получение имён продавцов и рейтингов из отзывов */
 async function enrichListings(items){
 if(!items||!items.length)return [];
-
 const ids=[...new Set(items.map(x=>x.seller_id).filter(Boolean))];
-
 if(!ids.length){
-return items.map(item=>({
-...item,
-seller_review_count:0,
-seller_rating:null
-}));
+return items.map(item=>({...item,seller_review_count:0,seller_rating:null}));
 }
-
 const [profilesResult,reviewsResult]=await Promise.all([
-db.from("profiles")
-.select("id,seller_name")
-.in("id",ids),
-
-db.from("reviews")
-.select("seller_id,rating")
-.in("seller_id",ids)
+db.from("profiles").select("id,seller_name").in("id",ids),
+db.from("reviews").select("seller_id,rating").in("seller_id",ids)
 ]);
-
 const names={};
-
 if(profilesResult.error){
 console.error("Ошибка загрузки профилей:",profilesResult.error.message);
 }else{
-(profilesResult.data||[]).forEach(profile=>{
-names[String(profile.id)]=profile.seller_name;
-});
+(profilesResult.data||[]).forEach(profile=>{names[String(profile.id)]=profile.seller_name;});
 }
-
 const ratingStats={};
-
 if(reviewsResult.error){
 console.error("Ошибка загрузки рейтингов:",reviewsResult.error.message);
 }else{
 (reviewsResult.data||[]).forEach(review=>{
 const rating=Number(review.rating);
 if(!Number.isFinite(rating)||rating<1||rating>5)return;
-
 const sellerId=String(review.seller_id);
-
-if(!ratingStats[sellerId]){
-ratingStats[sellerId]={sum:0,count:0};
-}
-
+if(!ratingStats[sellerId])ratingStats[sellerId]={sum:0,count:0};
 ratingStats[sellerId].sum+=rating;
 ratingStats[sellerId].count++;
 });
 }
-
 return items.map(item=>{
 const sellerId=String(item.seller_id);
 const stats=ratingStats[sellerId];
 const count=stats?.count||0;
-
 return {
 ...item,
 seller_name:names[sellerId]||item.seller_name||"Продавец",
@@ -392,20 +368,18 @@ function reviewWord(count){
 const n=Math.abs(Number(count)||0);
 const lastTwo=n%100;
 const last=n%10;
-
 if(lastTwo>=11&&lastTwo<=14)return "отзывов";
 if(last===1)return "отзыв";
 if(last>=2&&last<=4)return "отзыва";
 return "отзывов";
 }
 
-/* Карточка объявления с прокручиваемой галереей фотографий */
+/* Карточка объявления с галереей фотографий */
 function cardHTML(item){
 const photos=photosOf(item);
 const sellerName=item.seller_name||"Продавец";
 const reviewCount=Number(item.seller_review_count)||0;
 const rating=Number(item.seller_rating);
-
 const galleryHTML=photos.length
 ?`
 <div class="card-gallery">
@@ -414,19 +388,12 @@ ${photos.map(photo=>`
 <img src="${escapeHTML(photo)}" alt="" loading="lazy" draggable="false" onerror="this.style.display='none'">
 `).join("")}
 </div>
-${photos.length>1?`<div class="card-gallery-counter">${photos.length} фото · листай</div>`:""}
-</div>
-`
-:`<div class="card-gallery"></div>`;
-
-const ratingHTML=reviewCount>0&&Number.isFinite(rating)
-?`<div class="card-rating">
-<span class="card-rating-star">★</span>
-<b style="color:#202522">${rating.toFixed(1)}</b>
-<span>(${reviewCount} ${reviewWord(reviewCount)})</span>
+${photos.length>1?`<div class="card-gallery-counter">1 / ${photos.length} фото</div>`:""}
 </div>`
+:`<div class="card-gallery"></div>`;
+const ratingHTML=reviewCount>0&&Number.isFinite(rating)
+?`<div class="card-rating"><span class="card-rating-star">★</span> <b style="color:#202522">${rating.toFixed(1)}</b> <span>(${reviewCount} ${reviewWord(reviewCount)})</span></div>`
 :`<div class="card-rating">Пока нет отзывов</div>`;
-
 return `
 <article class="card">
 ${galleryHTML}
@@ -434,8 +401,7 @@ ${galleryHTML}
 <h3>${escapeHTML(item.title)}</h3>
 <div class="price">${Number(item.price||0).toLocaleString("ru-RU")} ₽</div>
 <div class="muted">${escapeHTML(item.city||"")}</div>
-<div class="muted">
-Продавец:
+<div class="muted">Продавец:
 <button class="seller-link" onclick="openSellerProfile('${escapeHTML(item.seller_id||"")}','${escapeHTML(sellerName)}')">${escapeHTML(sellerName)}</button>
 </div>
 ${ratingHTML}
@@ -455,7 +421,6 @@ if(selectedCategory)query=query.eq("category",selectedCategory);
 const term=document.getElementById("search").value.trim();
 if(term)query=query.ilike("title","%"+term+"%");
 const {data,error}=await query;
-
 if(error){
 box.innerHTML="";
 notify("Ошибка загрузки объявлений: "+error.message,true);
@@ -479,21 +444,10 @@ async function signUp(){
 const email=document.getElementById("email").value.trim();
 const password=document.getElementById("password").value;
 const sellerName=document.getElementById("registerName").value.trim();
-if(!email||password.length<6){
-notify("Укажи почту и пароль не короче 6 символов",true);
-return;
-}
-if(!sellerName){
-notify("Укажи имя продавца",true);
-return;
-}
-const {error}=await db.auth.signUp({
-email,password,options:{data:{full_name:sellerName}}
-});
-if(error){
-notify(error.message,true);
-return;
-}
+if(!email||password.length<6){notify("Укажи почту и пароль не короче 6 символов",true);return;}
+if(!sellerName){notify("Укажи имя продавца",true);return;}
+const {error}=await db.auth.signUp({email,password,options:{data:{full_name:sellerName}}});
+if(error){notify(error.message,true);return;}
 notify("Регистрация выполнена. Если потребуется, подтверди почту.");
 }
 
@@ -501,10 +455,7 @@ async function signIn(){
 const email=document.getElementById("email").value.trim();
 const password=document.getElementById("password").value;
 const {data,error}=await db.auth.signInWithPassword({email,password});
-if(error){
-notify(error.message,true);
-return;
-}
+if(error){notify(error.message,true);return;}
 currentUser=data.user;
 updateAuth();
 await ensureSellerProfile();
@@ -514,10 +465,7 @@ await loadListings();
 
 async function signOut(){
 const {error}=await db.auth.signOut();
-if(error){
-notify("Не удалось выйти: "+error.message,true);
-return;
-}
+if(error){notify("Не удалось выйти: "+error.message,true);return;}
 currentUser=null;
 currentChat=null;
 allListings=[];
@@ -532,89 +480,39 @@ document.getElementById("userEmail").textContent=currentUser?.email||"";
 const nameInput=document.getElementById("profileSellerName");
 if(nameInput&&currentUser){
 nameInput.value=currentUser.user_metadata?.full_name||currentUser.user_metadata?.name||currentUser.email?.split("@")[0]||"";
-}else if(nameInput){
-nameInput.value="";
-}
+}else if(nameInput){nameInput.value="";}
 }
 
 async function ensureSellerProfile(){
 if(!currentUser)return null;
-
-const {data,error}=await db
-.from("profiles")
-.select("id,seller_name")
-.eq("id",currentUser.id)
-.maybeSingle();
-
-if(error){
-console.error("Ошибка чтения профиля:",error.message);
-return null;
-}
-
+const {data,error}=await db.from("profiles").select("id,seller_name").eq("id",currentUser.id).maybeSingle();
+if(error){console.error("Ошибка чтения профиля:",error.message);return null;}
 if(data){
 const input=document.getElementById("profileSellerName");
 if(input&&!input.value)input.value=data.seller_name||"";
 return data;
 }
-
-const name=
-currentUser.user_metadata?.full_name||
-currentUser.user_metadata?.name||
-currentUser.email?.split("@")[0]||
-"Продавец";
-
-const {data:created,error:createError}=await db
-.from("profiles")
-.insert({id:currentUser.id,seller_name:name})
-.select()
-.single();
-
-if(createError){
-console.error("Не удалось создать профиль:",createError.message);
-return null;
-}
+const name=currentUser.user_metadata?.full_name||currentUser.user_metadata?.name||currentUser.email?.split("@")[0]||"Продавец";
+const {data:created,error:createError}=await db.from("profiles").insert({id:currentUser.id,seller_name:name}).select().single();
+if(createError){console.error("Не удалось создать профиль:",createError.message);return null;}
 return created;
 }
 
 function getSellerName(){
 const input=document.getElementById("profileSellerName");
-return (
-input?.value.trim()||
-currentUser?.user_metadata?.full_name||
-currentUser?.user_metadata?.name||
-currentUser?.email?.split("@")[0]||
-"Продавец"
-).trim();
+return (input?.value.trim()||currentUser?.user_metadata?.full_name||currentUser?.user_metadata?.name||currentUser?.email?.split("@")[0]||"Продавец").trim();
 }
 
 async function saveSellerName(){
-if(!currentUser){
-notify("Сначала войди в аккаунт",true);
-return;
-}
+if(!currentUser){notify("Сначала войди в аккаунт",true);return;}
 const name=document.getElementById("profileSellerName").value.trim();
-if(!name){
-notify("Укажи имя продавца",true);
-return;
-}
-const {error:profileError}=await db.from("profiles").upsert({
-id:currentUser.id,
-seller_name:name,
-updated_at:new Date().toISOString()
-},{onConflict:"id"});
-if(profileError){
-notify("Не удалось сохранить профиль: "+profileError.message,true);
-return;
-}
+if(!name){notify("Укажи имя продавца",true);return;}
+const {error:profileError}=await db.from("profiles").upsert({id:currentUser.id,seller_name:name,updated_at:new Date().toISOString()},{onConflict:"id"});
+if(profileError){notify("Не удалось сохранить профиль: "+profileError.message,true);return;}
 const {error:authError}=await db.auth.updateUser({data:{full_name:name}});
-if(authError){
-notify("Имя сохранено в профиле, но не обновлено в аккаунте: "+authError.message,true);
-}
+if(authError)notify("Имя сохранено в профиле, но не обновлено в аккаунте: "+authError.message,true);
 const {error}=await db.from("listings").update({seller_name:name}).eq("seller_id",currentUser.id);
-if(error){
-notify("Профиль сохранён, но объявления не обновились: "+error.message,true);
-return;
-}
+if(error){notify("Профиль сохранён, но объявления не обновились: "+error.message,true);return;}
 currentUser.user_metadata={...(currentUser.user_metadata||{}),full_name:name};
 allListings=allListings.map(item=>item.seller_id===currentUser.id?{...item,seller_name:name}:item);
 notify("Имя продавца сохранено и обновлено во всех объявлениях.");
@@ -623,30 +521,19 @@ await loadMyListings();
 }
 
 /* ОТЗЫВЫ И РЕЙТИНГ ПРОДАВЦА */
-
 function starsHTML(value){
 const rating=Math.max(0,Math.min(5,Math.round(Number(value)||0)));
 return "★".repeat(rating)+"☆".repeat(5-rating);
 }
-
 function formatReviewDate(value){
 if(!value)return "";
 const date=new Date(value);
 if(Number.isNaN(date.getTime()))return "";
 return date.toLocaleDateString("ru-RU");
 }
-
 async function loadSellerReviews(sellerId){
-const {data,error}=await db
-.from("reviews")
-.select("id,seller_id,buyer_id,rating,comment,created_at")
-.eq("seller_id",sellerId)
-.order("created_at",{ascending:false});
-
-if(error){
-console.error("Ошибка загрузки отзывов:",error.message);
-return {reviews:[],error};
-}
+const {data,error}=await db.from("reviews").select("id,seller_id,buyer_id,rating,comment,created_at").eq("seller_id",sellerId).order("created_at",{ascending:false});
+if(error){console.error("Ошибка загрузки отзывов:",error.message);return {reviews:[],error};}
 return {reviews:data||[],error:null};
 }
 
@@ -657,130 +544,48 @@ closeSellerProfile();
 showSection("profile",document.querySelectorAll(".bottom button")[4]);
 return;
 }
-
-if(String(currentUser.id)===String(sellerId)){
-notify("Нельзя оставить отзыв самому себе",true);
-return;
-}
-
+if(String(currentUser.id)===String(sellerId)){notify("Нельзя оставить отзыв самому себе",true);return;}
 const rating=Number(document.getElementById("reviewRating")?.value);
 const comment=document.getElementById("reviewComment")?.value.trim()||"";
-
-if(!Number.isInteger(rating)||rating<1||rating>5){
-notify("Выбери оценку от 1 до 5 звёзд",true);
-return;
-}
-if(!comment){
-notify("Напиши текст отзыва",true);
-return;
-}
-if(comment.length>1000){
-notify("Отзыв не должен превышать 1000 символов",true);
-return;
-}
-
+if(!Number.isInteger(rating)||rating<1||rating>5){notify("Выбери оценку от 1 до 5 звёзд",true);return;}
+if(!comment){notify("Напиши текст отзыва",true);return;}
+if(comment.length>1000){notify("Отзыв не должен превышать 1000 символов",true);return;}
 const button=document.getElementById("submitReviewButton");
-if(button){
-button.disabled=true;
-button.textContent="Отправляем...";
-}
-
+if(button){button.disabled=true;button.textContent="Отправляем...";}
 try{
-const {data:existing,error:checkError}=await db
-.from("reviews")
-.select("id")
-.eq("seller_id",sellerId)
-.eq("buyer_id",currentUser.id)
-.maybeSingle();
-
+const {data:existing,error:checkError}=await db.from("reviews").select("id").eq("seller_id",sellerId).eq("buyer_id",currentUser.id).maybeSingle();
 if(checkError)throw checkError;
-
-if(existing){
-notify("Ты уже оставлял отзыв этому продавцу",true);
-await openSellerProfile(sellerId,sellerName);
-return;
-}
-
-const reviewData={
-seller_id:sellerId,
-buyer_id:currentUser.id,
-rating:rating,
-comment:comment
-};
-
-const {data:insertedReview,error}=await db
-.from("reviews")
-.insert(reviewData)
-.select()
-.single();
-
+if(existing){notify("Ты уже оставлял отзыв этому продавцу",true);await openSellerProfile(sellerId,sellerName);return;}
+const {error}=await db.from("reviews").insert({seller_id:sellerId,buyer_id:currentUser.id,rating:rating,comment:comment});
 if(error)throw error;
-
 notify("Спасибо! Твой отзыв опубликован.");
 await openSellerProfile(sellerId,sellerName);
-
 }catch(error){
 console.error("Ошибка публикации отзыва:",error);
 notify("Не удалось сохранить отзыв: "+(error.message||"Неизвестная ошибка"),true);
 }finally{
 const currentButton=document.getElementById("submitReviewButton");
-if(currentButton){
-currentButton.disabled=false;
-currentButton.textContent="Опубликовать отзыв";
-}
+if(currentButton){currentButton.disabled=false;currentButton.textContent="Опубликовать отзыв";}
 }
 }
 
 async function openSellerProfile(sellerId,sellerName){
 if(!sellerId)return;
-
 const overlay=document.getElementById("sellerProfile");
 const box=document.getElementById("sellerProfileContent");
 box.innerHTML="<p>Загружаем профиль продавца...</p>";
 overlay.style.display="block";
-
-const {data:profile,error:profileError}=await db
-.from("profiles")
-.select("seller_name")
-.eq("id",sellerId)
-.maybeSingle();
-
-const {data,error}=await db
-.from("listings")
-.select("*")
-.eq("seller_id",sellerId)
-.order("created_at",{ascending:false});
-
-if(error){
-box.innerHTML="<p>Не удалось загрузить профиль: "+escapeHTML(error.message)+"</p>";
-return;
-}
-
+const {data:profile}=await db.from("profiles").select("seller_name").eq("id",sellerId).maybeSingle();
+const {data,error}=await db.from("listings").select("*").eq("seller_id",sellerId).order("created_at",{ascending:false});
+if(error){box.innerHTML="<p>Не удалось загрузить профиль: "+escapeHTML(error.message)+"</p>";return;}
 const items=await enrichListings(data||[]);
 const name=profile?.seller_name||items.find(x=>x.seller_name)?.seller_name||sellerName||"Продавец";
-
-allListings=[
-...allListings.filter(x=>!items.some(y=>Number(y.id)===Number(x.id))),
-...items
-];
-
+allListings=[...allListings.filter(x=>!items.some(y=>Number(y.id)===Number(x.id))),...items];
 const reviewResult=await loadSellerReviews(sellerId);
 const reviews=reviewResult.reviews;
-
-const ratings=reviews
-.map(r=>Number(r.rating))
-.filter(r=>Number.isFinite(r)&&r>=1&&r<=5);
-
-const average=ratings.length
-?ratings.reduce((sum,value)=>sum+value,0)/ratings.length
-:0;
-
-const alreadyReviewed=!!(
-currentUser&&
-String(currentUser.id)!==String(sellerId)&&
-reviews.some(r=>String(r.buyer_id)===String(currentUser.id))
-);
-
+const ratings=reviews.map(r=>Number(r.rating)).filter(r=>Number.isFinite(r)&&r>=1&&r<=5);
+const average=ratings.length?ratings.reduce((sum,value)=>sum+value,0)/ratings.length:0;
+const alreadyReviewed=!!(currentUser&&String(currentUser.id)!==String(sellerId)&&reviews.some(r=>String(r.buyer_id)===String(currentUser.id)));
 const reviewForm=currentUser&&String(currentUser.id)!==String(sellerId)
 ?alreadyReviewed
 ?`<div class="review-form"><b>Ты уже оставил отзыв этому продавцу.</b></div>`
@@ -801,19 +606,9 @@ const reviewForm=currentUser&&String(currentUser.id)!==String(sellerId)
 :!currentUser
 ?`<div class="review-form"><p>Войди в аккаунт, чтобы оставить отзыв.</p><button onclick="closeSellerProfile();showSection('profile',document.querySelectorAll('.bottom button')[4])">Войти</button></div>`
 :"";
-
 const reviewsHTML=reviews.length
-?reviews.map(review=>{
-const rating=Number(review.rating)||0;
-return `
-<div class="review-card">
-<div class="rating-stars">${starsHTML(rating)}</div>
-<p>${escapeHTML(review.comment||"")}</p>
-<div class="review-date">${formatReviewDate(review.created_at)}</div>
-</div>`;
-}).join("")
+?reviews.map(review=>`<div class="review-card"><div class="rating-stars">${starsHTML(review.rating)}</div><p>${escapeHTML(review.comment||"")}</p><div class="review-date">${formatReviewDate(review.created_at)}</div></div>`).join("")
 :"<p class='muted'>Пока нет отзывов. Будь первым!</p>";
-
 box.innerHTML=`
 <h2>${escapeHTML(name)}</h2>
 <div class="rating-summary">
@@ -826,14 +621,9 @@ ${reviewForm}
 ${reviewsHTML}
 <hr style="border:0;border-top:1px solid #e7ece9;margin:18px 0">
 <h3>Объявления продавца</h3>
-<div class="grid">
-${items.length?items.map(cardHTML).join(""):"<p>У продавца пока нет активных объявлений.</p>"}
-</div>`;
+<div class="grid">${items.length?items.map(cardHTML).join(""):"<p>У продавца пока нет активных объявлений.</p>"}</div>`;
 }
-
-function closeSellerProfile(){
-document.getElementById("sellerProfile").style.display="none";
-}
+function closeSellerProfile(){document.getElementById("sellerProfile").style.display="none";}
 
 async function uploadPhotos(files){
 const urls=[];
@@ -850,16 +640,9 @@ return urls;
 }
 
 async function startEditListing(id){
-if(!currentUser){
-notify("Сначала войди в аккаунт",true);
-return;
-}
-const {data:item,error}=await db.from("listings")
-.select("*").eq("id",id).eq("seller_id",currentUser.id).single();
-if(error||!item){
-notify("Не удалось открыть объявление для редактирования: "+(error?.message||"нет доступа"),true);
-return;
-}
+if(!currentUser){notify("Сначала войди в аккаунт",true);return;}
+const {data:item,error}=await db.from("listings").select("*").eq("id",id).eq("seller_id",currentUser.id).single();
+if(error||!item){notify("Не удалось открыть объявление для редактирования: "+(error?.message||"нет доступа"),true);return;}
 editingListingId=Number(item.id);
 document.getElementById("title").value=item.title||"";
 document.getElementById("description").value=item.description||"";
@@ -885,29 +668,21 @@ document.getElementById("photoEditHint").textContent="При редактиро�
 }
 
 async function publishListing(){
-if(!currentUser){
-notify("Сначала войди в аккаунт",true);
-showSection("profile",document.querySelectorAll(".bottom button")[4]);
-return;
-}
+if(!currentUser){notify("Сначала войди в аккаунт",true);showSection("profile",document.querySelectorAll(".bottom button")[4]);return;}
 const title=document.getElementById("title").value.trim();
 const description=document.getElementById("description").value.trim();
 const price=Number(document.getElementById("price").value);
 const category=document.getElementById("category").value;
 const city=document.getElementById("city").value.trim();
 const files=document.getElementById("photos").files;
-if(!title||!description||!city||!Number.isFinite(price)||price<0){
-notify("Заполни название, описание, цену и город",true);
-return;
-}
+if(!title||!description||!city||!Number.isFinite(price)||price<0){notify("Заполни название, описание, цену и город",true);return;}
 const button=document.getElementById("publishButton");
 button.disabled=true;
 button.textContent=editingListingId?"Сохраняем...":"Публикуем...";
 try{
 let result;
 if(editingListingId){
-const {data:existing,error:loadError}=await db.from("listings")
-.select("image_url,image_urls").eq("id",editingListingId).eq("seller_id",currentUser.id).single();
+const {data:existing,error:loadError}=await db.from("listings").select("image_url,image_urls").eq("id",editingListingId).eq("seller_id",currentUser.id).single();
 if(loadError)throw loadError;
 let urls=existing.image_urls;
 if(typeof urls==="string"&&urls.trim()){
@@ -915,10 +690,7 @@ try{urls=JSON.parse(urls);}catch(e){urls=urls.split(",").map(x=>x.trim()).filter
 }
 if(!Array.isArray(urls))urls=existing.image_url?[existing.image_url]:[];
 if(files.length)urls=await uploadPhotos(files);
-result=await db.from("listings").update({
-title,description,price,category,city,seller_name:getSellerName(),
-image_url:urls[0]||null,image_urls:urls
-}).eq("id",editingListingId).eq("seller_id",currentUser.id);
+result=await db.from("listings").update({title,description,price,category,city,seller_name:getSellerName(),image_url:urls[0]||null,image_urls:urls}).eq("id",editingListingId).eq("seller_id",currentUser.id);
 if(result.error)throw result.error;
 editingListingId=null;
 ["title","description","price","city","photos"].forEach(id=>document.getElementById(id).value="");
@@ -932,10 +704,7 @@ await loadListings();
 await loadMyListings();
 }else{
 const urls=await uploadPhotos(files);
-result=await db.from("listings").insert({
-seller_id:currentUser.id,title,description,price,category,city,
-seller_name:getSellerName(),image_url:urls[0]||null,image_urls:urls,status:"active"
-});
+result=await db.from("listings").insert({seller_id:currentUser.id,title,description,price,category,city,seller_name:getSellerName(),image_url:urls[0]||null,image_urls:urls,status:"active"});
 if(result.error)throw result.error;
 ["title","description","price","city","photos"].forEach(id=>document.getElementById(id).value="");
 notify("Объявление опубликовано!");
@@ -950,37 +719,94 @@ if(!editingListingId)button.textContent="Опубликовать объявле
 }
 }
 
-/* Надёжная обработка свайпа: учитываем и горизонтальное, и вертикальное движение */
-function handleGalleryTouchStart(event){
-if(!event.changedTouches||!event.changedTouches.length)return;
-galleryTouchStartX=event.changedTouches[0].clientX;
-galleryTouchStartY=event.changedTouches[0].clientY;
+/* Универсальная обработка свайпа */
+function beginSwipe(element,kind,x,y){
+activeSwipeElement=element;
+swipeKind=kind;
+swipeStartX=x;
+swipeStartY=y;
 }
 
-function handleGalleryTouchEnd(event){
-if(!event.changedTouches||!event.changedTouches.length)return;
-const dx=event.changedTouches[0].clientX-galleryTouchStartX;
-const dy=event.changedTouches[0].clientY-galleryTouchStartY;
+function finishSwipe(x,y){
+if(!activeSwipeElement)return;
+const element=activeSwipeElement;
+const kind=swipeKind;
+const dx=x-swipeStartX;
+const dy=y-swipeStartY;
+activeSwipeElement=null;
+swipeKind="";
+if(Math.abs(dx)<35||Math.abs(dx)<Math.abs(dy)*1.2)return;
 
-if(
-detailPhotos.length>1&&
-Math.abs(dx)>40&&
-Math.abs(dx)>Math.abs(dy)*1.2
-){
+if(kind==="card"){
+const width=element.clientWidth;
+const count=element.children.length;
+if(!width||count<2)return;
+let index=Math.round(element.scrollLeft/width);
+index+=dx<0?1:-1;
+index=Math.max(0,Math.min(index,count-1));
+element.scrollTo({left:index*width,behavior:"smooth"});
+const counter=element.parentElement.querySelector(".card-gallery-counter");
+if(counter)counter.textContent=(index+1)+" / "+count+" фото";
+return;
+}
+if(kind==="detail"&&detailPhotos.length>1){
+stepDetailPhoto(dx<0?1:-1);
+return;
+}
+if(kind==="viewer"&&detailPhotos.length>1){
 stepDetailPhoto(dx<0?1:-1);
 }
 }
+
+/* Свайп в карточках, галерее объявления и полном экране */
+document.addEventListener("touchstart",function(e){
+if(!e.touches||!e.touches.length)return;
+const target=e.target;
+const cardTrack=target.closest?.(".card-gallery-track");
+if(cardTrack){
+beginSwipe(cardTrack,"card",e.touches[0].clientX,e.touches[0].clientY);
+return;
+}
+const detailGallery=target.closest?.("#detailGallery");
+if(detailGallery){
+beginSwipe(detailGallery,"detail",e.touches[0].clientX,e.touches[0].clientY);
+return;
+}
+const viewer=target.closest?.("#photoViewer");
+if(viewer&&viewer.classList.contains("show")){
+beginSwipe(viewer,"viewer",e.touches[0].clientX,e.touches[0].clientY);
+}
+},{passive:true});
+
+document.addEventListener("touchend",function(e){
+if(!e.changedTouches||!e.changedTouches.length)return;
+finishSwipe(e.changedTouches[0].clientX,e.changedTouches[0].clientY);
+},{passive:true});
+
+/* Поддержка мыши и трекпада на компьютере */
+document.addEventListener("pointerdown",function(e){
+if(e.pointerType==="touch")return;
+const target=e.target;
+const cardTrack=target.closest?.(".card-gallery-track");
+if(cardTrack){beginSwipe(cardTrack,"card",e.clientX,e.clientY);return;}
+const detailGallery=target.closest?.("#detailGallery");
+if(detailGallery){beginSwipe(detailGallery,"detail",e.clientX,e.clientY);return;}
+const viewer=target.closest?.("#photoViewer");
+if(viewer&&viewer.classList.contains("show"))beginSwipe(viewer,"viewer",e.clientX,e.clientY);
+});
+
+document.addEventListener("pointerup",function(e){
+if(e.pointerType==="touch")return;
+finishSwipe(e.clientX,e.clientY);
+});
 
 async function openDetail(id){
 const item=allListings.find(x=>Number(x.id)===Number(id));
 if(!item)return;
 currentListing=item;
-
 detailPhotos=photosOf(item);
 currentPhotoIndex=0;
-
 const sellerName=item.seller_name||"Продавец";
-
 document.getElementById("detailContent").innerHTML=`
 <h2>${escapeHTML(item.title)}</h2>
 ${detailPhotos.length?`
@@ -1006,30 +832,17 @@ ${currentUser&&item.seller_id===currentUser.id?`
 <button onclick="startEditListing(${Number(item.id)})">Редактировать</button>
 <button class="danger" onclick="deleteListing(${Number(item.id)})">Удалить объявление</button>`:""}
 `;
-
 document.getElementById("detail").style.display="block";
-
-const gallery=document.getElementById("detailGallery");
-if(gallery){
-gallery.addEventListener("touchstart",handleGalleryTouchStart,{passive:true});
-gallery.addEventListener("touchend",handleGalleryTouchEnd,{passive:true});
-}
 }
 
 function setDetailPhoto(index){
 if(!detailPhotos.length)return;
 currentPhotoIndex=(index+detailPhotos.length)%detailPhotos.length;
-
 const image=document.getElementById("detailMainImage");
 if(image)image.src=detailPhotos[currentPhotoIndex];
-
 const counter=document.getElementById("galleryCounter");
 if(counter)counter.textContent=(currentPhotoIndex+1)+" / "+detailPhotos.length;
-
-document.querySelectorAll(".photo-thumb").forEach((thumb,i)=>{
-thumb.classList.toggle("active",i===currentPhotoIndex);
-});
-
+document.querySelectorAll(".photo-thumb").forEach((thumb,i)=>thumb.classList.toggle("active",i===currentPhotoIndex));
 const viewer=document.getElementById("photoViewer");
 if(viewer.classList.contains("show")){
 document.getElementById("viewerImage").src=detailPhotos[currentPhotoIndex];
@@ -1052,21 +865,12 @@ document.getElementById("viewerPrev").style.display=detailPhotos.length>1?"flex"
 document.getElementById("viewerNext").style.display=detailPhotos.length>1?"flex":"none";
 }
 
-function closePhotoViewer(){
-document.getElementById("photoViewer").classList.remove("show");
-}
-
-function closeDetail(){
-document.getElementById("detail").style.display="none";
-}
+function closePhotoViewer(){document.getElementById("photoViewer").classList.remove("show");}
+function closeDetail(){document.getElementById("detail").style.display="none";}
 
 async function toggleFavorite(id){
-if(!currentUser){
-notify("Войди, чтобы сохранять избранное",true);
-return;
-}
-const {data,error}=await db.from("favorites").select("id")
-.eq("user_id",currentUser.id).eq("listing_id",id).maybeSingle();
+if(!currentUser){notify("Войди, чтобы сохранять избранное",true);return;}
+const {data,error}=await db.from("favorites").select("id").eq("user_id",currentUser.id).eq("listing_id",id).maybeSingle();
 if(error){notify(error.message,true);return;}
 if(data){
 const result=await db.from("favorites").delete().eq("id",data.id);
@@ -1081,10 +885,7 @@ notify("Добавлено в избранное");
 
 async function loadFavorites(){
 const box=document.getElementById("favoriteList");
-if(!currentUser){
-box.innerHTML="<p>Войди, чтобы увидеть избранное.</p>";
-return;
-}
+if(!currentUser){box.innerHTML="<p>Войди, чтобы увидеть избранное.</p>";return;}
 const {data,error}=await db.from("favorites").select("listing_id").eq("user_id",currentUser.id);
 if(error){box.innerHTML=escapeHTML(error.message);return;}
 const ids=(data||[]).map(x=>x.listing_id);
@@ -1097,13 +898,11 @@ box.innerHTML=enriched.length?enriched.map(cardHTML).join(""):"<p>Пока ни�
 
 async function loadMyListings(){
 if(!currentUser)return;
-const {data,error}=await db.from("listings").select("*")
-.eq("seller_id",currentUser.id).order("created_at",{ascending:false});
+const {data,error}=await db.from("listings").select("*").eq("seller_id",currentUser.id).order("created_at",{ascending:false});
 const box=document.getElementById("myListings");
 if(error){box.innerHTML=escapeHTML(error.message);return;}
 const items=await enrichListings(data||[]);
-box.innerHTML=items.length?items.map(item=>
-cardHTML(item)+`
+box.innerHTML=items.length?items.map(item=>cardHTML(item)+`
 <div class="card-actions">
 <button onclick="startEditListing(${Number(item.id)})">Редактировать</button>
 <button class="danger" onclick="deleteListing(${Number(item.id)})">Удалить</button>
@@ -1129,19 +928,12 @@ showSection("profile",document.querySelectorAll(".bottom button")[4]);
 return;
 }
 const item=allListings.find(x=>Number(x.id)===Number(listingId));
-if(!item||item.seller_id===currentUser.id){
-notify("Нельзя написать самому себе",true);
-return;
-}
-const {data:existing,error}=await db.from("conversations").select("*")
-.eq("listing_id",listingId).eq("buyer_id",currentUser.id)
-.eq("seller_id",item.seller_id).maybeSingle();
+if(!item||item.seller_id===currentUser.id){notify("Нельзя написать самому себе",true);return;}
+const {data:existing,error}=await db.from("conversations").select("*").eq("listing_id",listingId).eq("buyer_id",currentUser.id).eq("seller_id",item.seller_id).maybeSingle();
 if(error){notify("Ошибка поиска чата: "+error.message,true);return;}
 let conversation=existing;
 if(!conversation){
-const {data,error:e}=await db.from("conversations").insert({
-listing_id:listingId,buyer_id:currentUser.id,seller_id:item.seller_id
-}).select().single();
+const {data,error:e}=await db.from("conversations").insert({listing_id:listingId,buyer_id:currentUser.id,seller_id:item.seller_id}).select().single();
 if(e){notify("Не удалось создать чат: "+e.message,true);return;}
 conversation=data;
 }
@@ -1155,24 +947,18 @@ await loadMessages();
 }
 
 async function loadChats(){
-if(!currentUser){
-document.getElementById("chatList").innerHTML="<p>Войди, чтобы открыть чаты.</p>";
-return;
-}
+if(!currentUser){document.getElementById("chatList").innerHTML="<p>Войди, чтобы открыть чаты.</p>";return;}
 document.getElementById("chatWindow").classList.add("hidden");
 document.getElementById("chatList").classList.remove("hidden");
 const box=document.getElementById("chatList");
 box.innerHTML="<p>Загружаем чаты...</p>";
-const {data,error}=await db.from("conversations").select("*")
-.or(`buyer_id.eq.${currentUser.id},seller_id.eq.${currentUser.id}`)
-.order("created_at",{ascending:false});
+const {data,error}=await db.from("conversations").select("*").or(`buyer_id.eq.${currentUser.id},seller_id.eq.${currentUser.id}`).order("created_at",{ascending:false});
 if(error){box.innerHTML=escapeHTML(error.message);return;}
 if(!data?.length){box.innerHTML="<p>Пока нет переписок.</p>";return;}
 const listingIds=[...new Set(data.map(c=>c.listing_id).filter(Boolean))];
 let listingsById={};
 if(listingIds.length){
-const {data:listings,error:listingError}=await db.from("listings")
-.select("id,title").in("id",listingIds);
+const {data:listings,error:listingError}=await db.from("listings").select("id,title").in("id",listingIds);
 if(!listingError)(listings||[]).forEach(item=>{listingsById[String(item.id)]=item.title;});
 }
 box.innerHTML=data.map(c=>`
@@ -1195,8 +981,7 @@ await loadMessages();
 
 async function showChatTitle(){
 if(!currentChat)return;
-const {data}=await db.from("listings").select("title")
-.eq("id",currentChat.listing_id).maybeSingle();
+const {data}=await db.from("listings").select("title").eq("id",currentChat.listing_id).maybeSingle();
 document.getElementById("chatTitle").innerHTML=`<h3>${escapeHTML(data?.title||"Переписка")}</h3>`;
 }
 
@@ -1213,12 +998,9 @@ if(!currentChat)return;
 const box=document.getElementById("messages");
 box.innerHTML="<p>Загружаем сообщения...</p>";
 try{
-const {data,error}=await db.from("messages").select("*")
-.eq("conversation_id",currentChat.id).order("created_at",{ascending:true});
+const {data,error}=await db.from("messages").select("*").eq("conversation_id",currentChat.id).order("created_at",{ascending:true});
 if(error)throw error;
-box.innerHTML=(data||[]).map(m=>`
-<div class="message ${String(m.sender_id)===String(currentUser.id)?"mine":""}">${escapeHTML(m.body||"")}</div>
-`).join("")||"<p>Начни переписку.</p>";
+box.innerHTML=(data||[]).map(m=>`<div class="message ${String(m.sender_id)===String(currentUser.id)?"mine":""}">${escapeHTML(m.body||"")}</div>`).join("")||"<p>Начни переписку.</p>";
 box.scrollTop=box.scrollHeight;
 }catch(error){
 console.error("Ошибка загрузки сообщений:",error);
@@ -1227,60 +1009,26 @@ box.innerHTML="<p>Не удалось загрузить сообщения: "+e
 }
 
 async function sendMessage(){
-if(!currentUser||!currentChat){
-notify("Сначала войди в аккаунт и открой чат",true);
-return;
-}
+if(!currentUser||!currentChat){notify("Сначала войди в аккаунт и открой чат",true);return;}
 const input=document.getElementById("messageText");
 const button=document.querySelector("#chatWindow button[onclick=\"sendMessage()\"]");
 const message=input.value.trim();
 if(!message)return;
 if(button)button.disabled=true;
 try{
-const {error}=await db.from("messages").insert({
-conversation_id:currentChat.id,sender_id:currentUser.id,body:message
-});
+const {error}=await db.from("messages").insert({conversation_id:currentChat.id,sender_id:currentUser.id,body:message});
 if(error)throw error;
 input.value="";
 await loadMessages();
 }catch(error){
 console.error("Ошибка отправки сообщения:",error);
 notify("Не удалось отправить сообщение: "+error.message,true);
-}finally{
-if(button)button.disabled=false;
-}
+}finally{if(button)button.disabled=false;}
 }
 
-/* Свайп в полноэкранном просмотре фотографий */
-let viewerTouchStartX=0;
-let viewerTouchStartY=0;
-
-const photoViewer=document.getElementById("photoViewer");
-
-photoViewer.addEventListener("touchstart",e=>{
-if(!e.changedTouches||!e.changedTouches.length)return;
-viewerTouchStartX=e.changedTouches[0].clientX;
-viewerTouchStartY=e.changedTouches[0].clientY;
-},{passive:true});
-
-photoViewer.addEventListener("touchend",e=>{
-if(!e.changedTouches||!e.changedTouches.length)return;
-
-const dx=e.changedTouches[0].clientX-viewerTouchStartX;
-const dy=e.changedTouches[0].clientY-viewerTouchStartY;
-
-if(
-photoViewer.classList.contains("show")&&
-detailPhotos.length>1&&
-Math.abs(dx)>40&&
-Math.abs(dx)>Math.abs(dy)*1.2
-){
-stepDetailPhoto(dx<0?1:-1);
-}
-},{passive:true});
-
+/* Клавиатурное управление просмотром фотографий */
 document.addEventListener("keydown",e=>{
-if(!photoViewer.classList.contains("show"))return;
+if(!document.getElementById("photoViewer").classList.contains("show"))return;
 if(e.key==="Escape")closePhotoViewer();
 if(e.key==="ArrowRight")stepDetailPhoto(1);
 if(e.key==="ArrowLeft")stepDetailPhoto(-1);
@@ -1289,10 +1037,7 @@ if(e.key==="ArrowLeft")stepDetailPhoto(-1);
 /* ЗАПУСК */
 async function initialize(){
 const {data,error}=await db.auth.getSession();
-if(error){
-notify(error.message,true);
-return;
-}
+if(error){notify(error.message,true);return;}
 currentUser=data.session?.user||null;
 updateAuth();
 if(currentUser)await ensureSellerProfile();
