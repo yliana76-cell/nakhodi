@@ -30,7 +30,41 @@ button:disabled{opacity:.5}
 .search input{margin:0}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .card{background:white;border-radius:14px;overflow:hidden;box-shadow:0 2px 8px #0000000a}
-.card img{width:100%;height:155px;object-fit:cover;background:#e8eeea}
+
+/* Галерея фотографий в карточке объявления */
+.card-gallery{position:relative;width:100%;height:155px;overflow:hidden;background:#e8eeea}
+.card-gallery-track{
+display:flex;
+width:100%;
+height:100%;
+overflow-x:auto;
+overflow-y:hidden;
+scroll-snap-type:x mandatory;
+-webkit-overflow-scrolling:touch;
+scrollbar-width:none;
+overscroll-behavior-x:contain;
+}
+.card-gallery-track::-webkit-scrollbar{display:none}
+.card-gallery-track img{
+display:block;
+width:100%;
+height:155px;
+flex:0 0 100%;
+object-fit:cover;
+background:#e8eeea;
+scroll-snap-align:start;
+}
+.card-gallery-counter{
+position:absolute;
+right:8px;
+bottom:8px;
+padding:4px 8px;
+border-radius:20px;
+background:#0009;
+color:white;
+font-size:11px;
+pointer-events:none;
+}
 .card-body{padding:11px}
 .card h3{font-size:15px;margin:0 0 7px}
 .price{font-weight:bold;color:var(--green);font-size:18px}
@@ -48,18 +82,18 @@ button:disabled{opacity:.5}
 #detail{position:fixed;inset:0;background:#0008;z-index:20;display:none;overflow:auto;padding:15px}
 #detail .panel{max-width:600px;margin:10px auto;padding:18px}
 .detail-gallery{position:relative;width:100%;height:min(62vh,430px);min-height:230px;background:#f0f3f1;border-radius:13px;overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:pan-y}
-.detail-gallery>img{display:block;width:100%;height:100%;max-height:none;object-fit:contain;cursor:zoom-in}
+.detail-gallery>img{display:block;width:100%;height:100%;max-height:none;object-fit:contain;cursor:zoom-in;user-select:none;-webkit-user-drag:none}
 .gallery-arrow{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:48px;padding:0;border-radius:10px;background:#0008;color:#fff;font-size:28px;display:flex;align-items:center;justify-content:center}
 .gallery-arrow.prev{left:8px}
 .gallery-arrow.next{right:8px}
-.gallery-counter{position:absolute;right:9px;bottom:9px;padding:5px 9px;border-radius:20px;background:#0009;color:#fff;font-size:12px}
-.photo-list{display:flex;gap:8px;overflow-x:auto;margin:10px 0 15px;padding:2px 0 7px;scrollbar-width:thin}
+.gallery-counter{position:absolute;right:9px;bottom:9px;padding:5px 9px;border-radius:20px;background:#0009;color:#fff;font-size:12px;pointer-events:none}
+.photo-list{display:flex;gap:8px;overflow-x:auto;margin:10px 0 15px;padding:2px 0 7px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
 .photo-thumb{width:64px;height:64px;flex:0 0 64px;padding:0;border:2px solid transparent;border-radius:9px;overflow:hidden;background:#e8eeea}
 .photo-thumb.active{border-color:var(--green)}
 .photo-thumb img{display:block;width:100%;height:100%;object-fit:cover}
 #photoViewer{position:fixed;inset:0;z-index:60;background:#080a09;display:none;align-items:center;justify-content:center;padding:58px 12px 48px;touch-action:pan-y}
 #photoViewer.show{display:flex}
-#photoViewer img{display:block;max-width:100%;max-height:calc(100dvh - 120px);object-fit:contain}
+#photoViewer img{display:block;max-width:100%;max-height:calc(100dvh - 120px);object-fit:contain;user-select:none;-webkit-user-drag:none}
 .viewer-close{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;width:44px;height:44px;padding:0;border-radius:50%;background:#ffffff24;color:#fff;font-size:28px}
 .viewer-arrow{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:54px;padding:0;border-radius:10px;background:#ffffff24;color:#fff;font-size:30px}
 .viewer-arrow.prev{left:10px}
@@ -227,6 +261,30 @@ let editingListingId=null;
 let detailPhotos=[];
 let currentPhotoIndex=0;
 let galleryTouchStartX=0;
+let galleryTouchStartY=0;
+
+/* Единая функция получения всех фотографий объявления */
+function photosOf(item){
+let photos=[];
+
+if(Array.isArray(item?.image_urls)){
+photos=item.image_urls;
+}else if(typeof item?.image_urls==="string"&&item.image_urls.trim()){
+try{
+const parsed=JSON.parse(item.image_urls);
+if(Array.isArray(parsed))photos=parsed;
+else photos=[];
+}catch(e){
+photos=item.image_urls.split(",").map(x=>x.trim()).filter(Boolean);
+}
+}
+
+if(!photos.length&&item?.image_url){
+photos=[item.image_url];
+}
+
+return photos.filter(Boolean);
+}
 
 function notify(message,error=false){
 const n=document.getElementById("notice");
@@ -258,10 +316,11 @@ loadListings();
 }
 
 function imageOf(item){
-return item.image_url||item.image_urls?.[0]||"";
+const photos=photosOf(item);
+return photos[0]||"";
 }
 
-/* ДОБАВЛЕНО: получение имён продавцов и рейтингов из отзывов */
+/* Получение имён продавцов и рейтингов из отзывов */
 async function enrichListings(items){
 if(!items||!items.length)return [];
 
@@ -340,50 +399,25 @@ if(last>=2&&last<=4)return "отзыва";
 return "отзывов";
 }
 
-async function ensureSellerProfile(){
-if(!currentUser)return null;
-
-const {data,error}=await db
-.from("profiles")
-.select("id,seller_name")
-.eq("id",currentUser.id)
-.maybeSingle();
-
-if(error){
-console.error("Ошибка чтения профиля:",error.message);
-return null;
-}
-
-if(data){
-const input=document.getElementById("profileSellerName");
-if(input&&!input.value)input.value=data.seller_name||"";
-return data;
-}
-
-const name=
-currentUser.user_metadata?.full_name||
-currentUser.user_metadata?.name||
-currentUser.email?.split("@")[0]||
-"Продавец";
-
-const {data:created,error:createError}=await db
-.from("profiles")
-.insert({id:currentUser.id,seller_name:name})
-.select()
-.single();
-
-if(createError){
-console.error("Не удалось создать профиль:",createError.message);
-return null;
-}
-return created;
-}
-
+/* Карточка объявления с прокручиваемой галереей фотографий */
 function cardHTML(item){
-const image=imageOf(item);
+const photos=photosOf(item);
 const sellerName=item.seller_name||"Продавец";
 const reviewCount=Number(item.seller_review_count)||0;
 const rating=Number(item.seller_rating);
+
+const galleryHTML=photos.length
+?`
+<div class="card-gallery">
+<div class="card-gallery-track">
+${photos.map(photo=>`
+<img src="${escapeHTML(photo)}" alt="" loading="lazy" draggable="false" onerror="this.style.display='none'">
+`).join("")}
+</div>
+${photos.length>1?`<div class="card-gallery-counter">${photos.length} фото · листай</div>`:""}
+</div>
+`
+:`<div class="card-gallery"></div>`;
 
 const ratingHTML=reviewCount>0&&Number.isFinite(rating)
 ?`<div class="card-rating">
@@ -395,7 +429,7 @@ const ratingHTML=reviewCount>0&&Number.isFinite(rating)
 
 return `
 <article class="card">
-<img src="${escapeHTML(image)}" alt="" onerror="this.style.display='none'">
+${galleryHTML}
 <div class="card-body">
 <h3>${escapeHTML(item.title)}</h3>
 <div class="price">${Number(item.price||0).toLocaleString("ru-RU")} ₽</div>
@@ -501,6 +535,45 @@ nameInput.value=currentUser.user_metadata?.full_name||currentUser.user_metadata?
 }else if(nameInput){
 nameInput.value="";
 }
+}
+
+async function ensureSellerProfile(){
+if(!currentUser)return null;
+
+const {data,error}=await db
+.from("profiles")
+.select("id,seller_name")
+.eq("id",currentUser.id)
+.maybeSingle();
+
+if(error){
+console.error("Ошибка чтения профиля:",error.message);
+return null;
+}
+
+if(data){
+const input=document.getElementById("profileSellerName");
+if(input&&!input.value)input.value=data.seller_name||"";
+return data;
+}
+
+const name=
+currentUser.user_metadata?.full_name||
+currentUser.user_metadata?.name||
+currentUser.email?.split("@")[0]||
+"Продавец";
+
+const {data:created,error:createError}=await db
+.from("profiles")
+.insert({id:currentUser.id,seller_name:name})
+.select()
+.single();
+
+if(createError){
+console.error("Не удалось создать профиль:",createError.message);
+return null;
+}
+return created;
 }
 
 function getSellerName(){
@@ -628,7 +701,6 @@ await openSellerProfile(sellerId,sellerName);
 return;
 }
 
-/* ИСПРАВЛЕНО: используем настоящие имена столбцов БД */
 const reviewData={
 seller_id:sellerId,
 buyer_id:currentUser.id,
@@ -695,7 +767,6 @@ allListings=[
 const reviewResult=await loadSellerReviews(sellerId);
 const reviews=reviewResult.reviews;
 
-/* ИСПРАВЛЕНО: читаем rating из таблицы */
 const ratings=reviews
 .map(r=>Number(r.rating))
 .filter(r=>Number.isFinite(r)&&r>=1&&r<=5);
@@ -731,7 +802,6 @@ const reviewForm=currentUser&&String(currentUser.id)!==String(sellerId)
 ?`<div class="review-form"><p>Войди в аккаунт, чтобы оставить отзыв.</p><button onclick="closeSellerProfile();showSection('profile',document.querySelectorAll('.bottom button')[4])">Войти</button></div>`
 :"";
 
-/* ИСПРАВЛЕНО: читаем comment из таблицы */
 const reviewsHTML=reviews.length
 ?reviews.map(review=>{
 const rating=Number(review.rating)||0;
@@ -880,26 +950,42 @@ if(!editingListingId)button.textContent="Опубликовать объявле
 }
 }
 
+/* Надёжная обработка свайпа: учитываем и горизонтальное, и вертикальное движение */
+function handleGalleryTouchStart(event){
+if(!event.changedTouches||!event.changedTouches.length)return;
+galleryTouchStartX=event.changedTouches[0].clientX;
+galleryTouchStartY=event.changedTouches[0].clientY;
+}
+
+function handleGalleryTouchEnd(event){
+if(!event.changedTouches||!event.changedTouches.length)return;
+const dx=event.changedTouches[0].clientX-galleryTouchStartX;
+const dy=event.changedTouches[0].clientY-galleryTouchStartY;
+
+if(
+detailPhotos.length>1&&
+Math.abs(dx)>40&&
+Math.abs(dx)>Math.abs(dy)*1.2
+){
+stepDetailPhoto(dx<0?1:-1);
+}
+}
+
 async function openDetail(id){
 const item=allListings.find(x=>Number(x.id)===Number(id));
 if(!item)return;
 currentListing=item;
-let photos=[];
-if(Array.isArray(item.image_urls)){
-photos=item.image_urls;
-}else if(typeof item.image_urls==="string"&&item.image_urls.trim()){
-try{const parsed=JSON.parse(item.image_urls);if(Array.isArray(parsed))photos=parsed;}
-catch(e){photos=item.image_urls.split(",").map(x=>x.trim()).filter(Boolean);}
-}
-if(!photos.length&&item.image_url)photos=[item.image_url];
-detailPhotos=photos.filter(Boolean);
+
+detailPhotos=photosOf(item);
 currentPhotoIndex=0;
+
 const sellerName=item.seller_name||"Продавец";
+
 document.getElementById("detailContent").innerHTML=`
 <h2>${escapeHTML(item.title)}</h2>
 ${detailPhotos.length?`
 <div class="detail-gallery" id="detailGallery">
-<img id="detailMainImage" src="${escapeHTML(detailPhotos[0])}" alt="Фотография объявления" onclick="openPhotoViewer()">
+<img id="detailMainImage" src="${escapeHTML(detailPhotos[0])}" alt="Фотография объявления" onclick="openPhotoViewer()" draggable="false">
 ${detailPhotos.length>1?`
 <button class="gallery-arrow prev" onclick="stepDetailPhoto(-1)" aria-label="Предыдущее фото">‹</button>
 <button class="gallery-arrow next" onclick="stepDetailPhoto(1)" aria-label="Следующее фото">›</button>
@@ -920,25 +1006,30 @@ ${currentUser&&item.seller_id===currentUser.id?`
 <button onclick="startEditListing(${Number(item.id)})">Редактировать</button>
 <button class="danger" onclick="deleteListing(${Number(item.id)})">Удалить объявление</button>`:""}
 `;
+
 document.getElementById("detail").style.display="block";
+
 const gallery=document.getElementById("detailGallery");
 if(gallery){
-gallery.addEventListener("touchstart",e=>{galleryTouchStartX=e.changedTouches[0].clientX;},{passive:true});
-gallery.addEventListener("touchend",e=>{
-const dx=e.changedTouches[0].clientX-galleryTouchStartX;
-if(Math.abs(dx)>40&&detailPhotos.length>1)stepDetailPhoto(dx<0?1:-1);
-},{passive:true});
+gallery.addEventListener("touchstart",handleGalleryTouchStart,{passive:true});
+gallery.addEventListener("touchend",handleGalleryTouchEnd,{passive:true});
 }
 }
 
 function setDetailPhoto(index){
 if(!detailPhotos.length)return;
 currentPhotoIndex=(index+detailPhotos.length)%detailPhotos.length;
+
 const image=document.getElementById("detailMainImage");
 if(image)image.src=detailPhotos[currentPhotoIndex];
+
 const counter=document.getElementById("galleryCounter");
 if(counter)counter.textContent=(currentPhotoIndex+1)+" / "+detailPhotos.length;
-document.querySelectorAll(".photo-thumb").forEach((thumb,i)=>thumb.classList.toggle("active",i===currentPhotoIndex));
+
+document.querySelectorAll(".photo-thumb").forEach((thumb,i)=>{
+thumb.classList.toggle("active",i===currentPhotoIndex);
+});
+
 const viewer=document.getElementById("photoViewer");
 if(viewer.classList.contains("show")){
 document.getElementById("viewerImage").src=detailPhotos[currentPhotoIndex];
@@ -964,6 +1055,7 @@ document.getElementById("viewerNext").style.display=detailPhotos.length>1?"flex"
 function closePhotoViewer(){
 document.getElementById("photoViewer").classList.remove("show");
 }
+
 function closeDetail(){
 document.getElementById("detail").style.display="none";
 }
@@ -1159,16 +1251,34 @@ if(button)button.disabled=false;
 }
 }
 
-/* Управление просмотром фотографий */
+/* Свайп в полноэкранном просмотре фотографий */
 let viewerTouchStartX=0;
+let viewerTouchStartY=0;
+
 const photoViewer=document.getElementById("photoViewer");
+
 photoViewer.addEventListener("touchstart",e=>{
+if(!e.changedTouches||!e.changedTouches.length)return;
 viewerTouchStartX=e.changedTouches[0].clientX;
+viewerTouchStartY=e.changedTouches[0].clientY;
 },{passive:true});
+
 photoViewer.addEventListener("touchend",e=>{
+if(!e.changedTouches||!e.changedTouches.length)return;
+
 const dx=e.changedTouches[0].clientX-viewerTouchStartX;
-if(Math.abs(dx)>40&&detailPhotos.length>1)stepDetailPhoto(dx<0?1:-1);
+const dy=e.changedTouches[0].clientY-viewerTouchStartY;
+
+if(
+photoViewer.classList.contains("show")&&
+detailPhotos.length>1&&
+Math.abs(dx)>40&&
+Math.abs(dx)>Math.abs(dy)*1.2
+){
+stepDetailPhoto(dx<0?1:-1);
+}
 },{passive:true});
+
 document.addEventListener("keydown",e=>{
 if(!photoViewer.classList.contains("show"))return;
 if(e.key==="Escape")closePhotoViewer();
@@ -1188,11 +1298,13 @@ updateAuth();
 if(currentUser)await ensureSellerProfile();
 await loadListings();
 }
+
 db.auth.onAuthStateChange((_event,session)=>{
 currentUser=session?.user||null;
 updateAuth();
 if(currentUser)setTimeout(()=>ensureSellerProfile(),0);
 });
+
 initialize();
 </script>
 </body>
