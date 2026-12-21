@@ -41,7 +41,7 @@ scroll-snap-type:x mandatory;
 -webkit-overflow-scrolling:touch;
 scrollbar-width:none;
 overscroll-behavior-x:contain;
-touch-action:pan-y;
+touch-action:auto;
 }
 .card-gallery-track::-webkit-scrollbar{display:none}
 .card-gallery-track img{
@@ -413,6 +413,33 @@ ${ratingHTML}
 </article>`;
 }
 
+/* Обновление счётчиков фотографий в карточках */
+function updateCardGalleryCounter(track){
+if(!track)return;
+const gallery=track.closest(".card-gallery");
+if(!gallery)return;
+const counter=gallery.querySelector(".card-gallery-counter");
+if(!counter)return;
+const count=track.children.length;
+const width=track.clientWidth;
+if(!width||!count)return;
+const index=Math.max(0,Math.min(count-1,Math.round(track.scrollLeft/width)));
+counter.textContent=(index+1)+" / "+count+" фото";
+}
+
+/* Слушаем естественную прокрутку галерей */
+document.addEventListener("scroll",function(e){
+const track=e.target;
+if(track?.classList?.contains("card-gallery-track")){
+updateCardGalleryCounter(track);
+}
+},true);
+
+/* Дополнительная синхронизация счётчика после завершения прокрутки */
+document.addEventListener("touchend",function(){
+document.querySelectorAll(".card-gallery-track").forEach(updateCardGalleryCounter);
+},{passive:true});
+
 async function loadListings(){
 const box=document.getElementById("listings");
 box.innerHTML="<p>Загружаем объявления...</p>";
@@ -719,7 +746,7 @@ if(!editingListingId)button.textContent="Опубликовать объявле
 }
 }
 
-/* Универсальная обработка свайпа */
+/* Универсальная обработка свайпа для открытой галереи и полного экрана */
 function beginSwipe(element,kind,x,y){
 activeSwipeElement=element;
 swipeKind=kind;
@@ -735,20 +762,8 @@ const dx=x-swipeStartX;
 const dy=y-swipeStartY;
 activeSwipeElement=null;
 swipeKind="";
-if(Math.abs(dx)<35||Math.abs(dx)<Math.abs(dy)*1.2)return;
+if(Math.abs(dx)<40||Math.abs(dx)<Math.abs(dy)*1.25)return;
 
-if(kind==="card"){
-const width=element.clientWidth;
-const count=element.children.length;
-if(!width||count<2)return;
-let index=Math.round(element.scrollLeft/width);
-index+=dx<0?1:-1;
-index=Math.max(0,Math.min(index,count-1));
-element.scrollTo({left:index*width,behavior:"smooth"});
-const counter=element.parentElement.querySelector(".card-gallery-counter");
-if(counter)counter.textContent=(index+1)+" / "+count+" фото";
-return;
-}
 if(kind==="detail"&&detailPhotos.length>1){
 stepDetailPhoto(dx<0?1:-1);
 return;
@@ -758,15 +773,14 @@ stepDetailPhoto(dx<0?1:-1);
 }
 }
 
-/* Свайп в карточках, галерее объявления и полном экране */
+/* Свайп в открытом объявлении и полноэкранном просмотре */
 document.addEventListener("touchstart",function(e){
 if(!e.touches||!e.touches.length)return;
 const target=e.target;
-const cardTrack=target.closest?.(".card-gallery-track");
-if(cardTrack){
-beginSwipe(cardTrack,"card",e.touches[0].clientX,e.touches[0].clientY);
-return;
-}
+
+/* Карточки не обрабатываем вручную — ими управляет нативная прокрутка */
+if(target.closest?.(".card-gallery-track"))return;
+
 const detailGallery=target.closest?.("#detailGallery");
 if(detailGallery){
 beginSwipe(detailGallery,"detail",e.touches[0].clientX,e.touches[0].clientY);
@@ -783,12 +797,19 @@ if(!e.changedTouches||!e.changedTouches.length)return;
 finishSwipe(e.changedTouches[0].clientX,e.changedTouches[0].clientY);
 },{passive:true});
 
-/* Поддержка мыши и трекпада на компьютере */
+document.addEventListener("touchcancel",function(){
+activeSwipeElement=null;
+swipeKind="";
+},{passive:true});
+
+/* Поддержка мыши на компьютере для открытой галереи */
 document.addEventListener("pointerdown",function(e){
 if(e.pointerType==="touch")return;
 const target=e.target;
-const cardTrack=target.closest?.(".card-gallery-track");
-if(cardTrack){beginSwipe(cardTrack,"card",e.clientX,e.clientY);return;}
+
+/* В карточках используется обычная прокрутка */
+if(target.closest?.(".card-gallery-track"))return;
+
 const detailGallery=target.closest?.("#detailGallery");
 if(detailGallery){beginSwipe(detailGallery,"detail",e.clientX,e.clientY);return;}
 const viewer=target.closest?.("#photoViewer");
@@ -798,6 +819,11 @@ if(viewer&&viewer.classList.contains("show"))beginSwipe(viewer,"viewer",e.client
 document.addEventListener("pointerup",function(e){
 if(e.pointerType==="touch")return;
 finishSwipe(e.clientX,e.clientY);
+});
+
+document.addEventListener("pointercancel",function(){
+activeSwipeElement=null;
+swipeKind="";
 });
 
 async function openDetail(id){
@@ -843,6 +869,8 @@ if(image)image.src=detailPhotos[currentPhotoIndex];
 const counter=document.getElementById("galleryCounter");
 if(counter)counter.textContent=(currentPhotoIndex+1)+" / "+detailPhotos.length;
 document.querySelectorAll(".photo-thumb").forEach((thumb,i)=>thumb.classList.toggle("active",i===currentPhotoIndex));
+const activeThumb=document.querySelector(".photo-thumb.active");
+if(activeThumb)activeThumb.scrollIntoView({block:"nearest",inline:"nearest",behavior:"smooth"});
 const viewer=document.getElementById("photoViewer");
 if(viewer.classList.contains("show")){
 document.getElementById("viewerImage").src=detailPhotos[currentPhotoIndex];
@@ -865,8 +893,15 @@ document.getElementById("viewerPrev").style.display=detailPhotos.length>1?"flex"
 document.getElementById("viewerNext").style.display=detailPhotos.length>1?"flex":"none";
 }
 
-function closePhotoViewer(){document.getElementById("photoViewer").classList.remove("show");}
-function closeDetail(){document.getElementById("detail").style.display="none";}
+function closePhotoViewer(){
+document.getElementById("photoViewer").classList.remove("show");
+activeSwipeElement=null;
+swipeKind="";
+}
+function closeDetail(){
+document.getElementById("detail").style.display="none";
+closePhotoViewer();
+}
 
 async function toggleFavorite(id){
 if(!currentUser){notify("Войди, чтобы сохранять избранное",true);return;}
