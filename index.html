@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -82,6 +81,8 @@ button:disabled{opacity:.5}
 .review-form{background:#f7f9f8;border-radius:12px;padding:13px;margin:14px 0}
 .review-form select{max-width:150px}
 .review-form textarea{min-height:75px}
+.card-rating{margin-top:7px;font-size:12px;color:var(--muted)}
+.card-rating-star{color:#e5a000;font-size:16px}
 </style>
 </head>
 <body>
@@ -260,30 +261,83 @@ function imageOf(item){
 return item.image_url||item.image_urls?.[0]||"";
 }
 
+/* ДОБАВЛЕНО: получение имён продавцов и рейтингов из отзывов */
 async function enrichListings(items){
 if(!items||!items.length)return [];
+
 const ids=[...new Set(items.map(x=>x.seller_id).filter(Boolean))];
-if(!ids.length)return items;
 
-const {data:profiles,error}=await db
-.from("profiles")
-.select("id,seller_name")
-.in("id",ids);
-
-if(error){
-console.error("Ошибка загрузки профилей:",error.message);
-return items;
-}
-
-const names={};
-(profiles||[]).forEach(profile=>{
-names[String(profile.id)]=profile.seller_name;
-});
-
+if(!ids.length){
 return items.map(item=>({
 ...item,
-seller_name:names[String(item.seller_id)]||item.seller_name||"Продавец"
+seller_review_count:0,
+seller_rating:null
 }));
+}
+
+const [profilesResult,reviewsResult]=await Promise.all([
+db.from("profiles")
+.select("id,seller_name")
+.in("id",ids),
+
+db.from("reviews")
+.select("seller_id,rating")
+.in("seller_id",ids)
+]);
+
+const names={};
+
+if(profilesResult.error){
+console.error("Ошибка загрузки профилей:",profilesResult.error.message);
+}else{
+(profilesResult.data||[]).forEach(profile=>{
+names[String(profile.id)]=profile.seller_name;
+});
+}
+
+const ratingStats={};
+
+if(reviewsResult.error){
+console.error("Ошибка загрузки рейтингов:",reviewsResult.error.message);
+}else{
+(reviewsResult.data||[]).forEach(review=>{
+const rating=Number(review.rating);
+if(!Number.isFinite(rating)||rating<1||rating>5)return;
+
+const sellerId=String(review.seller_id);
+
+if(!ratingStats[sellerId]){
+ratingStats[sellerId]={sum:0,count:0};
+}
+
+ratingStats[sellerId].sum+=rating;
+ratingStats[sellerId].count++;
+});
+}
+
+return items.map(item=>{
+const sellerId=String(item.seller_id);
+const stats=ratingStats[sellerId];
+const count=stats?.count||0;
+
+return {
+...item,
+seller_name:names[sellerId]||item.seller_name||"Продавец",
+seller_rating:count?stats.sum/count:null,
+seller_review_count:count
+};
+});
+}
+
+function reviewWord(count){
+const n=Math.abs(Number(count)||0);
+const lastTwo=n%100;
+const last=n%10;
+
+if(lastTwo>=11&&lastTwo<=14)return "отзывов";
+if(last===1)return "отзыв";
+if(last>=2&&last<=4)return "отзыва";
+return "отзывов";
 }
 
 async function ensureSellerProfile(){
@@ -328,6 +382,17 @@ return created;
 function cardHTML(item){
 const image=imageOf(item);
 const sellerName=item.seller_name||"Продавец";
+const reviewCount=Number(item.seller_review_count)||0;
+const rating=Number(item.seller_rating);
+
+const ratingHTML=reviewCount>0&&Number.isFinite(rating)
+?`<div class="card-rating">
+<span class="card-rating-star">★</span>
+<b style="color:#202522">${rating.toFixed(1)}</b>
+<span>(${reviewCount} ${reviewWord(reviewCount)})</span>
+</div>`
+:`<div class="card-rating">Пока нет отзывов</div>`;
+
 return `
 <article class="card">
 <img src="${escapeHTML(image)}" alt="" onerror="this.style.display='none'">
@@ -339,6 +404,7 @@ return `
 Продавец:
 <button class="seller-link" onclick="openSellerProfile('${escapeHTML(item.seller_id||"")}','${escapeHTML(sellerName)}')">${escapeHTML(sellerName)}</button>
 </div>
+${ratingHTML}
 <div class="card-actions">
 <button onclick="openDetail(${Number(item.id)})">Открыть</button>
 <button class="secondary" onclick="toggleFavorite(${Number(item.id)})">♡</button>
