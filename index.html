@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -248,7 +247,6 @@ let swipeStartX=0;
 let swipeStartY=0;
 let activeSwipeElement=null;
 let swipeKind="";
-
 function photosOf(item){
 let photos=[];
 if(Array.isArray(item?.image_urls)){photos=item.image_urls;}
@@ -499,7 +497,6 @@ await openSellerProfile(sellerId,sellerName);
 }catch(error){console.error("Ошибка публикации отзыва:",error);notify("Не удалось сохранить отзыв: "+(error.message||"Неизвестная ошибка"),true);}
 finally{const currentButton=document.getElementById("submitReviewButton");if(currentButton){currentButton.disabled=false;currentButton.textContent="Опубликовать отзыв";}}
 }
-
 async function openSellerProfile(sellerId,sellerName){
 if(!sellerId)return;
 const overlay=document.getElementById("sellerProfile");
@@ -754,21 +751,21 @@ finally{button.disabled=false;button.textContent="Подтвердить зак�
 }
 
 function orderStatusLabel(status){
-const labels={created:"Ожидает подтверждения",confirmed:"Заказ подтверждён",cancelled:"Отклонён продавцом",paid:"Оплачен",shipped:"Передан в доставку",completed:"Завершён"};
+const labels={created:"Ожидает подтверждения","подтверждено":"Заказ подтверждён","отменено":"Отклонён продавцом",paid:"Оплачен","отправлено":"Передан в доставку","завершено":"Завершён"};
 return labels[status]||status||"Создан";
 }
 
 async function updateOrderStatus(orderId,newStatus){
 if(!currentUser){notify("Сначала войди в аккаунт.",true);return;}
-if(!["confirmed","cancelled"].includes(newStatus)){notify("Недопустимый статус заказа.",true);return;}
-const action=newStatus==="confirmed"?"подтвердить":"отклонить";
+if(!["подтверждено","отменено"].includes(newStatus)){notify("Недопустимый статус заказа.",true);return;}
+const action=newStatus==="подтверждено"?"подтвердить":"отклонить";
 if(!confirm("Ты действительно хочешь "+action+" этот заказ?"))return;
 try{
 const {data,error}=await db.from("orders").update({status:newStatus})
 .eq("id",orderId).eq("seller_id",currentUser.id).eq("status","created").select("id").maybeSingle();
 if(error)throw error;
 if(!data)throw new Error("Заказ не найден, уже обработан или у тебя нет прав продавца.");
-notify(newStatus==="confirmed"?"Заказ подтверждён!":"Заказ отклонён.");
+notify(newStatus==="подтверждено"?"Заказ подтверждён!":"Заказ отклонён.");
 await loadMyOrders();
 }catch(error){console.error("Ошибка обновления заказа:",error);notify("Не удалось обновить заказ: "+(error.message||"Неизвестная ошибка"),true);}
 }
@@ -802,7 +799,7 @@ ${order.delivery_address?`<p><b>Адрес:</b> ${escapeHTML(order.delivery_addr
 ${order.buyer_comment?`<p><b>Комментарий:</b> ${escapeHTML(order.buyer_comment)}</p>`:""}
 ${date?`<p class="muted">Создан: ${escapeHTML(date)}</p>`:""}
 <p class="muted">Номер заказа: ${escapeHTML(order.id)}</p>
-${isSeller&&order.status==="created"?`<div class="order-actions"><button onclick="updateOrderStatus(this.dataset.orderId,'confirmed')" data-order-id="${escapeHTML(order.id)}">Подтвердить заказ</button><button class="secondary" onclick="updateOrderStatus(this.dataset.orderId,'cancelled')" data-order-id="${escapeHTML(order.id)}">Отклонить заказ</button></div>`:""}
+${isSeller&&order.status==="created"?`<div class="order-actions"><button onclick="updateOrderStatus(this.dataset.orderId,'подтверждено')" data-order-id="${escapeHTML(order.id)}">Подтвердить заказ</button><button class="secondary" onclick="updateOrderStatus(this.dataset.orderId,'отменено')" data-order-id="${escapeHTML(order.id)}">Отклонить заказ</button></div>`:""}
 </div>`;
 }).join("");
 }
