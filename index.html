@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -19,7 +20,8 @@ textarea{min-height:90px;resize:vertical}
 button{border:0;border-radius:11px;padding:12px 16px;background:var(--green);color:white;font-weight:600;cursor:pointer}
 button:disabled{opacity:.5}
 .secondary{background:#e8f4ee;color:var(--dark)}.danger{background:#fce8e8;color:#b52b2b}
-.tabs{display:flex;gap:8px;overflow:auto;margin:14px 0}.tabs button{white-space:nowrap}.tabs button.active{background:var(--dark)}
+.tabs{display:flex;gap:8px;overflow:auto;margin:14px 0;scrollbar-width:thin;padding-bottom:4px}
+.tabs button{white-space:nowrap;flex:0 0 auto}.tabs button.active{background:var(--dark)}
 .section{display:none}.section.active{display:block}
 .search{display:flex;gap:7px}.search input{margin:0}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -85,10 +87,23 @@ button:disabled{opacity:.5}
 <div class="tabs" id="categories">
 <button class="active" onclick="setCategory('')">Все</button>
 <button onclick="setCategory('Электроника')">Электроника</button>
-<button onclick="setCategory('Одежда')">Одежда</button>
-<button onclick="setCategory('Дом')">Дом</button>
+<button onclick="setCategory('Животные')">Животные</button>
 <button onclick="setCategory('Транспорт')">Транспорт</button>
-<button onclick="setCategory('Другое')">Другое</button>
+<button onclick="setCategory('Недвижимость')">Недвижимость</button>
+<button onclick="setCategory('Работа')">Работа</button>
+<button onclick="setCategory('Готовый бизнес и оборудование')">Готовый бизнес и оборудование</button>
+<button onclick="setCategory('Услуги')">Услуги</button>
+<button onclick="setCategory('Хобби и отдых')">Хобби и отдых</button>
+<button onclick="setCategory('Для дома и дачи')">Для дома и дачи</button>
+<button onclick="setCategory('Личные вещи')">Личные вещи</button>
+<button onclick="setCategory('Детские товары')">Детские товары</button>
+<button onclick="setCategory('Строительство и ремонт')">Строительство и ремонт</button>
+<button onclick="setCategory('Одежда, обувь и аксессуары')">Одежда, обувь и аксессуары</button>
+<button onclick="setCategory('Красота и здоровье')">Красота и здоровье</button>
+<button onclick="setCategory('Продукты питания')">Продукты питания</button>
+<button onclick="setCategory('Запчасти и аксессуары')">Запчасти и аксессуары</button>
+<button onclick="setCategory('Коллекционирование и антиквариат')">Коллекционирование и антиквариат</button>
+<button onclick="setCategory('Сельское хозяйство')">Сельское хозяйство</button>
 </div>
 <div id="listings" class="grid"></div>
 </section>
@@ -101,7 +116,27 @@ button:disabled{opacity:.5}
 <label>Название объявления</label><input id="title" placeholder="Например, велосипед">
 <label>Описание</label><textarea id="description" placeholder="Расскажи о товаре"></textarea>
 <label>Цена, ₽</label><input id="price" type="number" min="0" placeholder="Цена">
-<label>Категория</label><select id="category"><option>Электроника</option><option>Одежда</option><option>Дом</option><option>Транспорт</option><option>Другое</option></select>
+<label>Категория</label>
+<select id="category">
+<option>Электроника</option>
+<option>Животные</option>
+<option>Транспорт</option>
+<option>Недвижимость</option>
+<option>Работа</option>
+<option>Готовый бизнес и оборудование</option>
+<option>Услуги</option>
+<option>Хобби и отдых</option>
+<option>Для дома и дачи</option>
+<option>Личные вещи</option>
+<option>Детские товары</option>
+<option>Строительство и ремонт</option>
+<option>Одежда, обувь и аксессуары</option>
+<option>Красота и здоровье</option>
+<option>Продукты питания</option>
+<option>Запчасти и аксессуары</option>
+<option>Коллекционирование и антиквариат</option>
+<option>Сельское хозяйство</option>
+</select>
 <label>Город</label><input id="city" placeholder="Город">
 <label>Фотографии (до 10)</label><input id="photos" type="file" accept="image/*" multiple>
 <p class="muted" id="photoEditHint">При редактировании старые фотографии сохраняются, если новые не выбирать. Если выбрать новые — они заменят старые.</p>
@@ -186,6 +221,27 @@ const SUPABASE_KEY="sb_publishable_Xfqvq6n7vMhflFFxWF4rGg_sOgVuGvi";
 const BUCKET="product-photos";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
+const CATEGORIES=[
+"Электроника",
+"Животные",
+"Транспорт",
+"Недвижимость",
+"Работа",
+"Готовый бизнес и оборудование",
+"Услуги",
+"Хобби и отдых",
+"Для дома и дачи",
+"Личные вещи",
+"Детские товары",
+"Строительство и ремонт",
+"Одежда, обувь и аксессуары",
+"Красота и здоровье",
+"Продукты питания",
+"Запчасти и аксессуары",
+"Коллекционирование и антиквариат",
+"Сельское хозяйство"
+];
+
 let currentUser=null,allListings=[],selectedCategory="",currentChat=null,currentListing=null,editingListingId=null;
 let detailPhotos=[],currentPhotoIndex=0,orderListing=null;
 let swipeStartX=0,swipeStartY=0,activeSwipeElement=null,swipeKind="";
@@ -212,7 +268,7 @@ if(button)button.classList.add("active");
 function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function setCategory(category){
 selectedCategory=category;
-document.querySelectorAll("#categories button").forEach(b=>b.classList.toggle("active",b.textContent===category||(category===""&&b.textContent==="Все")));
+document.querySelectorAll("#categories button").forEach(b=>b.classList.toggle("active",b.dataset.category===category));
 loadListings();
 }
 function imageOf(item){return photosOf(item)[0]||"";}
@@ -395,7 +451,8 @@ const {data:item,error}=await db.from("listings").select("*").eq("id",id).eq("se
 if(error||!item){notify("Не удалось открыть объявление для редактирования: "+(error?.message||"нет доступа"),true);return;}
 editingListingId=Number(item.id);
 document.getElementById("title").value=item.title||"";document.getElementById("description").value=item.description||"";
-document.getElementById("price").value=item.price??"";document.getElementById("category").value=item.category||"Другое";
+document.getElementById("price").value=item.price??"";
+document.getElementById("category").value=CATEGORIES.includes(item.category)?item.category:"Личные вещи";
 document.getElementById("city").value=item.city||"";document.getElementById("photos").value="";
 document.getElementById("publishButton").textContent="Сохранить изменения";
 document.getElementById("cancelEditButton").classList.remove("hidden");
@@ -414,6 +471,7 @@ const title=document.getElementById("title").value.trim(),description=document.g
 const price=Number(document.getElementById("price").value),category=document.getElementById("category").value,city=document.getElementById("city").value.trim();
 const files=document.getElementById("photos").files;
 if(!title||!description||!city||!Number.isFinite(price)||price<0){notify("Заполни название, описание, цену и город",true);return;}
+if(!CATEGORIES.includes(category)){notify("Выбери категорию из списка",true);return;}
 if(files.length>10){notify("Можно добавить не более 10 фотографий",true);return;}
 const button=document.getElementById("publishButton");button.disabled=true;button.textContent=editingListingId?"Сохраняем...":"Публикуем...";
 try{
@@ -699,6 +757,14 @@ currentUser=data.session?.user||null;updateAuth();if(currentUser)await ensureSel
 db.auth.onAuthStateChange((_event,session)=>{
 currentUser=session?.user||null;updateAuth();if(currentUser)setTimeout(()=>ensureSellerProfile(),0);
 });
+
+/* Формируем фильтр категорий из единого списка */
+function initializeCategories(){
+const box=document.getElementById("categories");
+box.innerHTML=`<button class="active" data-category="" onclick="setCategory('')">Все</button>`+
+CATEGORIES.map(category=>`<button data-category="${escapeHTML(category)}" onclick="setCategory(this.dataset.category)">${escapeHTML(category)}</button>`).join("");
+}
+initializeCategories();
 initialize();
 </script>
 </body>
